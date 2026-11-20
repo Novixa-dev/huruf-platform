@@ -24,16 +24,16 @@ Task states: `[ ]` todo · `[~]` in progress · `[x]` done (evidence on the Resu
 - [x] **S00-T01** Repository and Claude Code operating system (HRF-001) · 8 h
   - AC: CLAUDE.md under 200 lines with the session protocol and a doc map; path-scoped rules; specialist subagents; workflow and domain skills; hooks wired in `.claude/settings.json` (session state, file protection, formatting, tracking enforcement); START-HERE guide; product, architecture, design, engineering, AI-workflow, client and content docs; planning and tracking files.
   - Plan: done in the setup session (see SESSION-LOG 2026-11-20).
-  - Result: CLAUDE.md 110 lines; 6 rules, 10 agents, 12 skills, 4 hooks (`bash -n` clean); `make check-docs` → 0 errors. Commit: see SESSION-LOG.
+  - Result: CLAUDE.md 116 lines; 6 rules, 10 agents, 12 skills, 4 hooks (`bash -n` clean; protect-files verified to block .env, data/raw and keys); `make check-docs` → 0 errors. Commit 81102a2.
 - [x] **S00-T02** Verify and pin stack versions (HRF-001) · 1 h
   - AC: `docs/02-architecture/tech-stack.md` lists exact versions with the date; compose images pinned; incompatibilities recorded as decisions.
-  - Result: pinned 2026-11-20 from Packagist, npm and Docker Hub. Findings: PHP 8.4 is required (Pest 5, activitylog 5, laravel-backup 10); MinIO images are no longer published → RustFS for local S3 (D-008); TypeScript 7 deferred.
+  - Result: commit 81102a2. Pinned 2026-11-20 from Packagist, npm and Docker Hub. Findings: PHP 8.4 is required (Pest 5, activitylog 5, laravel-backup 10); MinIO images are no longer published → RustFS for local S3 (D-008); TypeScript 7 deferred.
 - [x] **S00-T03** `huruf_tools` v0.1: normalizer, audit, extraction to HBIF (HRF-002) · 10 h
   - AC: normalizer passes the golden fixtures and invariants (idempotent, offsets exact); `audit`, `extract`, `validate`, `normalize` commands; DOCX, DOC (LibreOffice), TXT (encoding detection) and PDF (PyMuPDF) extractors; HBIF 1.0 JSON Schema; quality score; duplicates; reports never contain book text.
-  - Result: `make tools-test` → 263 passed (53 golden cases; real DOCX/DOC/PDF fixtures built in tests); `make tools-lint` clean. PDF right-to-left repairs verified against MuPDF 1.28 behavior (D-009).
+  - Result: commit 81102a2. `make tools-test` → 263 passed (53 golden cases; real DOCX/DOC/PDF fixtures built in tests); `make tools-lint` clean. PDF right-to-left repairs verified against MuPDF 1.28 behavior (D-009).
 - [x] **S00-T04** Local services, Makefile and CI (HRF-003) · 3 h
   - AC: `compose.yaml` (postgres, redis, meilisearch, mailpit, rustfs + bucket job) on 127.0.0.1; `.env.example`; Makefile targets used in CLAUDE.md; CI jobs: guards (no client data or secrets, hooks parse), tools, docs.
-  - Result: `docker compose config -q` passes; CI workflow validated as YAML. The first real `make up` happens on the developer machine in S00-T05 (no Docker daemon in the setup environment).
+  - Result: commit 81102a2. `docker compose config -q` passes; CI workflow validated as YAML. The first real `make up` happens on the developer machine in S00-T05 (no Docker daemon in the setup environment).
 - [ ] **S00-T05** Scaffold `apps/api`: Laravel 13, Filament 5, Pest, Larastan, Pint, Sanctum, Scout, Horizon, Boost (HRF-004) · 6 h · needs PHP 8.4 and Docker running
   - AC: `php artisan test` passes, including a health endpoint test (DB, Redis, Meilisearch); `./vendor/bin/pint --test` and `./vendor/bin/phpstan analyse` clean; `/admin` login renders in Arabic RTL; Boost MCP appears in `/mcp`; CI `api` job green.
   - Plan (draft; confirm in plan mode):

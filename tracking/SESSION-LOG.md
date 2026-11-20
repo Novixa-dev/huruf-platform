@@ -15,4 +15,5 @@ Append-only. One dated entry per working session (5–10 lines): what changed, e
 - Built `huruf_tools` 0.1.0 (S00-T03): 263 tests passing, ruff clean; measured MuPDF's
   right-to-left behavior on real generated PDFs and handled it (D-009).
 - Added compose services, Makefile and CI (S00-T04). `make check-docs`: 0 errors.
+- Commits: 81102a2 (bootstrap) and the tracking commit that follows it.
 - Next: `/onboard` on the developer machine, then S00-T05 and S00-T06.
