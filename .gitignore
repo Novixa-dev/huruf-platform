@@ -1,0 +1,53 @@
+# --- Secrets: never commit -------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.keystore
+id_rsa*
+/secrets/
+
+# --- Client data: never commit (books, reports, HBIF output) ----------------------------
+/data/*
+!/data/README.md
+
+# --- Claude Code: personal files --------------------------------------------------------
+.claude/settings.local.json
+CLAUDE.local.md
+
+# --- Python -------------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+build/
+dist/
+
+# --- Node / Next.js -------------------------------------------------------------------------
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# --- PHP / Laravel --------------------------------------------------------------------------
+/apps/api/vendor/
+/apps/api/storage/*.key
+/apps/api/public/storage
+/apps/api/public/hot
+.phpunit.result.cache
+.phpunit.cache/
+
+# --- OS and editors -------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

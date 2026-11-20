@@ -1,0 +1,16 @@
+# Ruff config for all Python in the repo (tools/ and scripts/).
+line-length = 110
+target-version = "py312"
+extend-exclude = ["data", "apps"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "BLE"]
+ignore = [
+  "RUF001", "RUF002", "RUF003",  # "ambiguous" Unicode: Arabic text is the point of this project
+]
+
+[lint.per-file-ignores]
+"tools/huruf_tools/tests/*" = ["E501"]
+
+[lint.isort]
+known-first-party = ["huruf_tools"]

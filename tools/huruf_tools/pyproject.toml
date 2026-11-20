@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "huruf-tools"
+version = "0.1.0"
+description = "Huruf import tooling: Arabic normalizer, corpus audit, extraction to HBIF JSON"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary (Novixa / client project)" }
+dependencies = [
+  "python-docx>=1.1",
+  "charset-normalizer>=3.3",
+  "jsonschema>=4.21",
+]
+
+[project.optional-dependencies]
+# PDF support is optional and imported lazily (see huruf_tools/extract/pdf.py).
+pdf = ["pymupdf>=1.24"]
+dev = ["pytest>=8", "ruff>=0.6", "pymupdf>=1.24"]
+
+[project.scripts]
+huruf-tools = "huruf_tools.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["huruf_tools*"]
+
+[tool.setuptools.package-data]
+huruf_tools = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning:fitz"]
