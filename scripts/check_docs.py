@@ -19,7 +19,18 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {".git", "node_modules", "vendor", "data", ".venv", ".next", "build", "dist"}
+SKIP_DIRS = {
+    ".git",
+    "node_modules",
+    "vendor",
+    "data",
+    ".venv",
+    ".next",
+    "build",
+    "dist",
+    ".pytest_cache",
+    ".ruff_cache",
+}
 
 PRD = ROOT / "docs/01-product/prd.md"
 BACKLOG = ROOT / "planning/backlog.md"
