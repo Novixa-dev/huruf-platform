@@ -1,90 +1,52 @@
 # Infrastructure and operations
 
-## 1. Production topology (launch)
-- **One VPS** (4–8 vCPU, 8–16 GB RAM, 160+ GB NVMe) running Docker Compose with the `prod`
-  profile:
-  - `caddy` (TLS from Cloudflare origin cert, reverse proxy)
+Covers NFR-AVAIL-01, NFR-COST-01, NFR-OBS-01, and FR-EDT-07 (`NVX-HRF-2026-SOW-03` §3.ك, §7).
+
+## 1. Production topology
+- **Single hardened VPS** (4–8 vCPU, 8–16 GB RAM, 160+ GB NVMe) running Docker Compose (`prod`
+  profile):
+  - `caddy` (Cloudflare origin TLS + reverse proxy)
   - `web` (Next.js standalone)
-  - `api` (PHP-FPM plus nginx, or FrankenPHP/Octane once tested)
-  - `horizon` (queue workers)
-  - `scheduler`
-  - `postgres`
-  - `redis`
-  - `meilisearch`
-  - `clamav` (optional)
-- **Start size:** 8 GB RAM. Upgrade to 16 GB when Meilisearch holds the full `pages` index with
-  embeddings (watch memory in S04 and S05).
-- **Cloudflare:** DNS, proxy, CDN cache for static assets and public pages, WAF managed rules,
-  Turnstile for forms, and an origin certificate.
-- **Cloudflare R2:** buckets `huruf-public` (covers and public assets, behind the CDN) and
-  `huruf-private` (PDFs, facsimiles, receipts, rights documents; signed URLs only), plus a separate
-  `huruf-backups` bucket or account.
-- **Email:** a transactional provider on a free or low tier (for example Resend, Brevo, or
-  Mailgun), with DKIM and SPF on the domain.
-- **Accounts** for hosting, domain, R2, email, Moyasar, and the app stores are opened in the
-  client's name. Novixa gets delegated access.
+  - `api` (PHP 8.4 FPM + nginx)
+  - `horizon` (queue workers for import, indexing, AI, notifications, Excel exports, backups)
+  - `scheduler` (cron: embargo releases, subscription reminders, saved-search digests, backups)
+  - `postgres` (PostgreSQL 18)
+  - `redis` (Redis 8)
+  - `meilisearch` (v1.57)
+- **Container runtime packages in `api` / `horizon`:** Python 3.12 + `huruf_tools`, LibreOffice
+  headless (`.doc`), and `mdbtools` (Shamela v3 `.bok`), so staff uploads in Filament work without
+  external servers.
+- **Cloudflare:** DNS, CDN edge cache, WAF rules, Turnstile anti-spam, and origin TLS.
+- **Cloudflare R2:** `huruf-public` (covers, QR codes, signed desktop/Android app releases),
+  `huruf-private` (volume PDFs, `DOCX`/`TXT`/`EPUB` downloads, facsimiles, transfer receipts,
+  rights attachments), and `huruf-backups` (off-site encrypted backups).
+- **Client-owned accounts (`SOW-03` §7):** VPS, domain registrar (registered in Dr. Mohammed's name
+  and email), Cloudflare/R2, transactional email, optional payment gateway & WhatsApp Business, and
+  Apple/Google developer accounts are opened in the client's name; Novixa configures them and sets
+  spend caps at no extra fee.
 
-| Item | Est. monthly (start) |
-|---|---|
-| VPS | US$8–20 |
-| R2 (≤10 GB free, then $0.015/GB-month, free egress) | $0–3 |
-| Backups | $1–3 |
-| Email | $0 (free tier) |
-| Cloudflare | $0 (free plan) |
-| **Total** | **≈ $10–25** (NFR-COST-01) |
-
-## 2. Environments and config
-- `.env.example` in each app documents every variable. Real secrets live only on the server, in
-  root-owned `.env` files with mode 600.
-- **Staging:** the same compose stack with its own DB and index prefix (`stg_`), basic auth, and
-  `noindex`.
-- **Feature flags:** settings toggles for AI features, card payments, the English locale, and
-  the portal.
-
-## 3. CI/CD (GitHub Actions)
+## 2. CI/CD (GitHub Actions)
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR and push | `tools` (ruff, pytest) · `docs` (check_docs) · `api` (pint --test, phpstan, pest with Postgres and Meilisearch services) · `web` (lint, typecheck, vitest, build) |
-| `e2e.yml` | push to main, nightly | Compose stack, seed, Playwright journeys J1–J8 with axe |
-| `deploy.yml` | tag `v*` (manual approval) | build images, push to GHCR, SSH deploy: `docker compose pull && up -d`, migrate `--force`, `search:configure`, health check, automatic rollback to the previous tag on failure |
+| `ci.yml` | Push & PR | `guard` (no client data or `.env` tracked, bash hooks parse) · `tools` (`ruff`, `pytest` with `fonts-dejavu-core` & `mdbtools`) · `docs` (`scripts/check_docs.py`) · `api` (S00-T05) · `web` (S00-T06) |
+| `e2e.yml` | `main` & nightly (from S03) | Compose stack, seed 5 sections & governorates, Playwright J1–J8 (+J9–J12 in P2) with `axe` |
+| `apps-release.yml` | App release tag (S10) | Builds signed Windows & macOS `Tauri` installers and Android `Capacitor` `.apk`/`.aab` + iOS archive |
+| `deploy.yml` | Tag `v*` | Pre-deploy backup, image build & push to GHCR, SSH deploy, `migrate --force`, `search:configure`, `/health` check, automatic rollback on failure |
 
-The `api` and `web` jobs are added when the apps are scaffolded (S00-T05/T06). E2E is added in S03.
+## 3. Admin-configurable backups (`FR-EDT-07`, `D-006`)
+- Powered by `spatie/laravel-backup` and controlled from Filament Settings:
+  - **Frequency:** `daily`, `weekly` (default: Friday `03:00 Asia/Aden`), or `monthly`.
+  - **Retention:** default 4 weekly + 3 monthly archives in off-site R2 (`huruf-backups`).
+  - **Manual & safety triggers:** "نسخ احتياطي الآن" button in Filament, plus automatic snapshot
+    before bulk imports and production migrations.
+  - **Restore drill:** mandatory timed restore into clean staging + `search:reindex` before launch
+    (`RTO <= 8 h`).
 
-## 4. Backups (FR-EDT-07, NFR-AVAIL-01)
-- spatie/laravel-backup, scheduled from settings:
-  - **frequency:** `daily`, `weekly` (default), or `monthly`;
-  - **time:** default Friday 03:00 Asia/Aden;
-  - **retention:** default keep 4 weekly plus 3 monthly;
-  - **destination:** the R2 backups bucket.
-- Contents: the Postgres dump and the private media manifest. The R2 buckets themselves get
-  versioning or lifecycle rules. Meilisearch is **not** backed up; it is rebuilt from Postgres
-  with `search:reindex`. An optional Meilisearch snapshot speeds up recovery.
-- **Manual triggers:** a "Back up now" button in the admin (super_admin), and an automatic backup
-  before each bulk import and each deploy migration.
-- **Monitoring:** backup health check (age and size) with an email alert on failure.
-- **Restore drill:** before each launch, restore into staging, run `search:reindex`, and check
-  smoke tests. RTO target ≤ 8 h.
-
-## 5. Monitoring and logging (NFR-OBS-01)
-- Errors: Sentry (SaaS free tier) or GlitchTip (self-hosted), for both api and web.
-- Uptime: Uptime Kuma or a free uptime service checking `/health`, the home page, a search query,
-  and a reader page.
-- Queues: the Horizon dashboard (admin only), plus alerts on failed jobs and wait time over 5 min.
-- Logs: structured JSON (Laravel daily channel), 14-day retention, no PII.
-- Metrics to watch weekly:
-  - search p95;
-  - reader API p95;
-  - Meilisearch memory;
-  - disk usage;
-  - AI spend;
-  - pending receipts older than 24 h.
-
-## 6. Runbooks (written in S06 into this section's appendix)
-- Deploy and rollback.
-- Restore from backup.
-- Rebuild search indexes.
-- Rotate keys (app key, DB password, R2 keys, Moyasar keys).
-- Meilisearch out of memory.
-- Disk full.
-- Moyasar webhook failures.
-- Suspected scraping.
+## 4. Monitoring, cost controls, and post-launch support
+- **Observability:** Sentry / GlitchTip error tracking, Uptime Kuma (`/health`, home, search,
+  reader), Horizon queue wait/failure alerts, and backup age/size alerts.
+- **Cost circuit breakers:** `AiGateway` and `WhatsAppProvider` enforce daily user quotas and hard
+  monthly spend ceilings configured in Filament, shutting off variable-cost calls automatically if a
+  ceiling is reached.
+- **Warranty & maintenance (`NVX-HRF-2026-AGR-01` Art. 12):** 6 months bug-fix warranty and 3 months
+  complimentary hosting/maintenance operations from launch.

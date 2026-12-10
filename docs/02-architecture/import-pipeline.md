@@ -1,78 +1,64 @@
-# Import pipeline and HBIF
+# Import pipeline, Al-Maktaba Al-Shamela, and HBIF
 
-Covers FR-IMP-01..07. The operating procedure is `docs/07-content/book-import-runbook.md`.
+Covers FR-IMP-01..06, FR-IMP-08, ADR-0006, and ADR-0012. Operating procedure:
+`docs/07-content/book-import-runbook.md`.
 
-## 1. Design (ADR-0006)
-Messy-document extraction lives in **Python** (`tools/huruf_tools`), which has the better
-document ecosystem: python-docx, PyMuPDF, charset-normalizer, LibreOffice, and Tesseract.
+## 1. Architecture (`ADR-0006`, `ADR-0012`)
+Document and database extraction lives in **Python** (`tools/huruf_tools`), emitting validated
+multi-volume **HBIF 1.0** JSON files (`tools/huruf_tools/huruf_tools/schemas/hbif-1.0.schema.json`).
+Laravel (`php artisan huruf:import` and the permanent Filament Import UI) ingests valid HBIF and
+attaches companion source/PDF files.
 
-The Python tools emit **HBIF** (Huruf Book Interchange Format), a validated JSON contract. Laravel
-only ingests HBIF. The same Python package runs:
-- **offline**, on Novixa's machine, for the 3,000-book migration;
-- **inside the api container**, for admin uploads: the `ExtractUploadedFile` job runs
-  `python3 -m huruf_tools extract <file> --out <tmp>`.
+Per `NVX-HRF-2026-MOM-01` and `NVX-HRF-2026-SOW-03` §3.ي, the client's ~3,000 books come from three
+primary sources:
+1. **Al-Maktaba Al-Shamela («المكتبة الشاملة») databases** — part of the client's 700,000-page
+   Shamela archive, already catalogued and indexed with volumes, printed page numbers, footnotes,
+   and hierarchical tables of contents:
+   - **Shamela v4 (`shamela_sqlite`):** SQLite 3 files (`master.db` catalog + per-book `<id>.db`
+     with `page` and `title` tables), extracted natively with Python's built-in `sqlite3`.
+   - **Shamela v3 (`shamela_bok`):** Microsoft Jet / Access `.bok` (`.mdb`) files (`Main` metadata +
+     `b<id>` pages/parts/text + `t<id>` TOC), extracted via `mdbtools` (`mdb-tables`, `mdb-export`).
+2. **PDF files (`pdf`):** either companion PDFs paired with a Shamela/Word text book (linked onto
+   the same `Work` so researchers get searchable text **and** the original PDF side by side) or
+   standalone text/scanned PDFs.
+3. **Word and text documents (`docx`, `doc`, `txt`, `html`, `epub`):** converted and structured into
+   volumes, pages, and TOC headings.
 
 ```mermaid
 flowchart LR
-  raw[data/raw/<batch>/*] --> audit[huruf audit] --> report[audit-report.md + audit.json]
-  raw --> extract[huruf extract] --> hbif[data/hbif/<batch>/*.hbif.json + extract-report.json]
-  hbif --> validate{schema + quality}
-  validate -->|ok| ingest[php artisan huruf:import --dry-run → real]
-  validate -->|fail| fix[fix extractor / manual structure] --> extract
-  ingest --> db[(works draft + volumes + sections + pages)]
-  db --> review[Filament review queue: 5% sample + all score<70]
-  review --> publish[editorial workflow → publish → index]
+  raw["data/raw/<batch>/*<br/>(Shamela .db/.bok · PDF · Word)"] --> audit[huruf_tools audit]
+  audit --> report[audit-report.md + audit.json]
+  raw --> extract[huruf_tools extract]
+  extract --> hbif["data/hbif/<batch>/*.hbif.json<br/>+ extract-report.json"]
+  hbif --> validate{HBIF Schema + Quality Score}
+  validate -->|valid| ingest["php artisan huruf:import<br/>(+ companion PDF linking)"]
+  validate -->|needs fix| tune[Tune extractor + synthetic test] --> extract
+  ingest --> db[(Draft Works + Volumes + TOC + Pages + R2 PDFs)]
+  db --> review[Filament review queue: 5% sample + score < 70]
+  review --> publish[Rights check → Publish → Meilisearch]
 ```
 
-## 2. Stages
+## 2. Pipeline stages
 | # | Stage | Tool | Output | Notes |
 |---|---|---|---|---|
-| 1 | Receive and classify | `audit` | per-file format (by magic bytes), size, sha256 | Formats: docx, doc, rtf, txt, html, epub, pdf (text, scanned, or mixed), xlsx/csv (metadata), zip (expanded) |
-| 2 | Metadata | `audit` / `extract --metadata data/raw/<batch>/metadata.xlsx` | per-file hints | Matched on file name or ID column; otherwise from docx core properties and the title page |
-| 3 | Text extraction | `extract` | `RawDocument` (paragraphs with style and bold info, page breaks, footnotes where available) | DOC converted with `soffice --headless --convert-to docx`; TXT decoded with charset-normalizer (UTF-8, cp1256, utf-16) |
-| 4 | Cleaning | `arabic.clean_display` | cleaned paragraphs | Fixes presentation forms and bidi junk, and repairs reversed PDF lines (`looks_reversed`) |
-| 5 | Structure | `structure.py` | volumes, pages, TOC | Pages from explicit page breaks, then page markers (`[ص: 12]`, `(ص 12)`, `-- 12 --`), then virtual pages of about 1,800 characters at paragraph boundaries. Headings from Word styles (Heading N / «عنوان N»), keyword patterns (الباب، الفصل، المبحث، المطلب، المقدمة، الخاتمة، تمهيد، القسم، الجزء), and short bold lines |
-| 6 | Duplicates | `audit` / `ingest` | sha256 (exact), plus a fingerprint: the sha256 of the first 5,000 characters of `search_key(text)` (near-duplicate) | Duplicates are reported; never silently merged |
-| 7 | Validation | `hbif.validate` | schema errors, plus a quality score | Score components: Arabic ratio, page count sanity, TOC presence, metadata completeness, page-number continuity |
-| 8 | Ingest | `huruf:import` | DB rows | Idempotent per sha256. People and publishers are matched by `name_norm` and variants, or created and flagged |
-| 9 | Review | Filament | approve, fix, re-process | Every item with score < 70, plus a random 5% of the rest |
-| 10 | Index | jobs | Meilisearch | Only after publish |
+| 1 | Classify by magic bytes | `audit` | format, size, `sha256` | Detects `shamela_sqlite`, `shamela_master`, `shamela_bok`, `docx`, `doc`, `pdf` (text/mixed/scanned), `txt`, `html`, `epub`, `rtf`, `xlsx`/`csv` |
+| 2 | Catalog & metadata lookup | `audit` / `extract` | metadata hints & Shamela IDs | Reads Shamela `master.db` / `Main` table, optional CSV/XLSX mapping sheet, or DOCX/PDF properties |
+| 3 | Content extraction | `extract` | `RawDocument` (multi-volume pages, footnotes, TOC, or paragraphs) | Shamela preserves exact `part`, `page`, `footnotes`, and `title` hierarchy (`page_number_source = "shamela"`); PDF repairs RTL digits/brackets/presentation forms |
+| 4 | Display cleaning | `arabic.clean_display` | normalized display text | Maps presentation forms (`U+FE70–U+FEFC`), strips bidi controls, preserves vocalization and original digits |
+| 5 | Structure & TOC | `structure.py` | volumes, pages, TOC tree | Direct from Shamela tables when `shamela_*`; otherwise explicit page breaks, `[ص: 12]` markers, or ~1,800-char virtual pages + heading styles/keywords |
+| 6 | Deduplication | `audit` / `ingest` | exact `sha256` + 5k-char `fingerprint` | Flags exact and near duplicates (e.g. a book present in both Shamela and DOCX, allowing merging/linking instead of duplicating) |
+| 7 | Schema & quality gate | `hbif.validate` + `quality.py` | `0–100` score & warnings | Shamela books with real TOC, pages, and metadata typically score `90–100` |
+| 8 | Ingest & PDF linking | `huruf:import` | Postgres rows + R2 media | Matches companion PDFs by `shamela_book_id`, manifest CSV, or normalized `title_norm + author_norm`, setting `has_text = true` and `has_pdf = true` |
+| 9 | Permanent admin UI | Filament Import | batch review & re-process | Remains in `/admin` for the client's editorial team to add future works (`FR-IMP-05`) |
 
-## 3. HBIF 1.0 (abridged)
-The schema file is `tools/huruf_tools/huruf_tools/schemas/hbif-1.0.schema.json`.
-```json
-{
-  "hbif_version": "1.0",
-  "source": {"filename": "book-0001.docx", "sha256": "…", "format": "docx",
-             "tool": "huruf_tools 0.1.0", "normalizer_version": 1, "extracted_at": "2026-11-20T10:00:00Z"},
-  "metadata": {"title": "…", "subtitle": null, "type": "book", "language": "ar",
-               "contributors": [{"name": "…", "role": "author"}], "publisher": null,
-               "year_hijri": null, "year_gregorian": null, "edition": null,
-               "categories": [], "keywords": [], "description": null, "ai_suggested": []},
-  "volumes": [{"number": 1, "title": null,
-               "pages": [{"seq": 1, "printed_number": "1", "text": "…", "footnotes": null}]}],
-  "toc": [{"title": "المقدمة", "level": 1, "volume": 1, "page_seq": 1}],
-  "quality": {"score": 86, "arabic_ratio": 0.94, "page_count": 212, "virtual_pages": false,
-              "heading_count": 17, "warnings": ["no_metadata_title"]}
-}
-```
+## 3. Scanned non-text PDFs boundary (`SOW-03` §7, `ADR-0012`)
+- When a PDF has no text layer (`pdf_scanned`) **and** has a matching Shamela or Word text source,
+  it attaches cleanly as the companion PDF of that text work.
+- When a scanned manuscript, historical document, or book has **no text source**, it can be
+  catalogued and published as a PDF/facsimile-view work (`has_text = false`, `has_pdf = true`) or
+  listed in the batch exceptions report. Full OCR digitization of non-text scans is outside the
+  baseline contract scope (`SOW-03` §7) unless agreed separately after inspection.
 
-## 4. Scenarios (confirmed by the sample audit in S00)
-| Scenario | Profile | Plan |
-|---|---|---|
-| A: clean | ≥85% DOCX or text PDF, Arabic ratio ≥0.8, usable metadata | Automatic extraction; 5% review; about 2 weeks of calendar for 3,000 books |
-| B: mixed | Mixed formats, missing metadata, few page markers | Extractor tuning per sub-format; the AI cataloging assistant for metadata; 10–20% review |
-| C: poor | ≥30% scanned or unextractable | Text items as in B. Scanned items go to the P2 OCR pipeline, marked unverified, and are discussed with the client (`docs/06-client/open-questions.md` Q-02) |
-
-## 5. Admin upload (FR-IMP-05)
-- Filament: Import → New batch → upload up to 50 files plus an optional metadata sheet.
-- A job extracts each file, and progress updates live.
-- The results table shows score, warnings, and duplicates. Actions: preview the HBIF (pages and
-  TOC), edit metadata, approve, re-process with options (page-marker position, target page
-  chars), or reject.
-- On approve, the ingest job creates draft works in the review queue.
-
-## 6. Re-import and annotations
-Re-importing a work keeps `seq` stable where page boundaries match (by printed number). Annotations
-are re-anchored using `{quote, prefix, suffix, content_hash}`, with fuzzy matching. Annotations
-that cannot be re-anchored are kept as "detached" and the user is notified.
+## 4. Re-imports and annotation stability
+Re-importing a work preserves `(volume, seq)` stability by printed page number and re-anchors
+reader highlights and notes via `{quote, prefix, suffix, content_hash}`.

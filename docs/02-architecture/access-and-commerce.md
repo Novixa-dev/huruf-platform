@@ -1,157 +1,124 @@
-# Access control and commerce
+# Access governance, financial support, and payments
 
-Covers FR-ACC-01..07, FR-COM-01..12 and FR-RGT-03.
+Covers FR-ACC-01..07, FR-COM-01..10, FR-COM-13, FR-RGT-03, ADR-0008, and ADR-0011.
 
-## 1. Concepts
-- **Access policy:** how a scope (the platform, a rights holder, or a work) is made available.
-  Its fields are listed in `data-model.md` §3.
-- **Effective policy:** the work's own policy, or else its rights holder's policy, or else the
-  platform default. It is overridden to `metadata_only` when rights are unverified (FR-RGT-03). It
-  switches to `public` after `free_after` (FR-ACC-05).
-- **Grant:** a reason a user may access a work. Grants come from:
-  - the mode itself (public, or registered with a logged-in user);
-  - an active subscription covering the work;
-  - an entitlement (purchase, rental, or grant);
-  - an institutional license (P2);
-  - a staff bypass.
+## 1. Free-library access model (`ADR-0011`, `D-016`)
+All content in Huruf is **100% free** to browse, read, and search according to editorial rights and
+admin policies. There are **no paid book purchases, no book rentals, and no publisher royalty splits**.
 
-## 2. AccessResolver
+- **Policy scopes (most specific wins):**
+  1. `work` (`access_policies.scope_type = 'work'`)
+  2. `collection` (highest-priority policy if a work belongs to a restricted collection)
+  3. `category` (nearest ancestor category with an explicit policy)
+  4. `section` (`documents`, `manuscripts`, `books`, `theses_research`, `periodicals`)
+  5. `rights_holder`
+  6. `platform` default (`mode = 'public'`, `download_tier = 'none'`, `search_visibility = 'full_text'`)
+- **Overrides:**
+  - If the work has no verified, non-expired `rights_records` row, the effective mode is forced to
+    `metadata_only` (`FR-RGT-03`).
+  - If `free_after <= today()`, a restricted `registered` or `institutional` mode automatically
+    becomes `public` (`FR-ACC-05`).
+
+## 2. `AccessResolver`
 ```php
-final class AccessResolver {
+final class AccessResolver
+{
     public function decide(?User $user, Work $work, Capability $cap): Decision;
 }
-// Capability: ViewMetadata | SearchSnippet | ReadPage(int $seq) | Download | Print | AiCite
-// Decision: allowed(bool), reason(AccessReason enum), preview(?Preview{allowedSeqs, offers}), watermark(bool), copyLimit(int)
+// Capability:
+//   ViewMetadata
+//   SearchSnippet
+//   ReadPage(int $seq)
+//   Download(DownloadFormat $format)   // pdf | docx | txt | epub
+//   CacheOffline
+//   AiCite
 ```
 
-### Decision table (after the effective policy is computed)
-| Mode | ViewMetadata | SearchSnippet | ReadPage(seq) | Download / Print | AiCite |
-|---|---|---|---|---|---|
-| public | ✓ | ✓ | ✓ | per `allow_*` | ✓ |
-| registered | ✓ | ✓ | user ✓ / guest: preview pages only | user and `allow_*` | user ✓ |
-| subscribers | ✓ | ✓ | grant ✓ / else preview | grant and `allow_*` | grant ✓ / else title only |
-| purchase / rental | ✓ | ✓ | grant ✓ / else preview | grant and `allow_*` | grant ✓ / else title only |
-| preview | ✓ | ✓ | seq ≤ preview_pages | ✗ | title only |
-| search_only | ✓ | ✓ (snippet ≤ 160 chars) | ✗ | ✗ | title only |
-| metadata_only | ✓ | ✗ | ✗ | ✗ | ✗ |
-| institutional (P2) | ✓ | ✓ | license ✓ / else preview | license and `allow_*` | license ✓ |
+### Decision matrix (after effective policy & rights verification)
+| Effective mode | `ViewMetadata` | `SearchSnippet` | `ReadPage(seq)` | `Download(fmt)` | `CacheOffline` | `AiCite` |
+|---|---|---|---|---|---|---|
+| `public` | ✓ | per `search_visibility` | ✓ | if `fmt` in `allowed_formats` & user meets `download_tier` | if `allow_offline` | ✓ |
+| `registered` | ✓ | guest: if `search_visibility = full_text`; user: ✓ | user: ✓ / guest: `seq <= preview_pages` + sign-in prompt | signed-in user meeting `download_tier` & `fmt` | user & `allow_offline` | user: ✓ / guest: title only |
+| `search_only` | ✓ | ✓ (`<= 160` chars) | ✗ (shows availability note) | ✗ | ✗ | title only |
+| `metadata_only` | if `search_visibility != hidden` | ✗ | ✗ | ✗ | ✗ | ✗ |
+| `institutional` (P2) | ✓ | ✓ | domain-verified user: ✓ / else `seq <= preview_pages` | domain user & `fmt` permitted | domain user & `allow_offline` | domain user: ✓ |
 
-- **Staff:** `content.read_any` allows everything except Download, which needs `allow_download` or
-  an admin.
-- **Offers** in a denied decision: the purchase price and/or the plans covering the work.
+- **`download_tier` values:**
+  - `none` («للعرض دون تنزيل» — platform default): online reading works normally, file downloads
+    are disabled.
+  - `public`: anyone may download formats listed in `allowed_formats` (where the file exists on the
+    work).
+  - `registered`: any signed-in reader may download permitted formats.
+  - `subscribers`: active Pro subscribers (or staff) may download permitted formats.
+- **Staff bypass:** `content.read_any` permits reading and reviewing drafts/restricted works; bulk
+  or restricted file downloads still require `allow_download` or `admin`/`librarian`.
+- **Anti-scraping:** reader pages are served one page at a time (plus up to 5 pages prefetch); no
+  bulk raw-text dump endpoint exists; >300 pages/hour from one IP/session triggers rate throttling
+  and alerting.
 
-### Implementation notes
-- Load policies for many works in one query (search results, lists).
-- Memoize per request only.
-- Subscription check: an active subscription with `ends_at > now()` whose plan is in
-  `policy.plan_ids` (or `plan_ids` is NULL).
-- Entitlement check: `(user_id, work_id)` not revoked, and `ends_at` null or in the future.
-- **Tests:** a full matrix, with each mode against guest, user, subscriber, entitled user, staff,
-  expired rental, and unverified rights.
+## 3. Cost-bearing feature gates (`FR-AI-07`, `FR-EDT-07`, `D-017`)
+Features with variable external cost (`ask`, `summarize`, `explain`, `person_card`, `cross_lingual`,
+`whatsapp_notifications`) are governed by `FeatureGate`:
+1. **Master toggle:** instant admin kill-switch (`enabled = true|false`).
+2. **Monthly spend ceiling:** hard monthly budget in minor units; exceeding it disables live calls
+   automatically (`503`) and alerts admins.
+3. **Audience selector:** `public` (everyone), `registered` (free accounts), or `subscribers` (Pro
+   plan holders only).
+4. **Per-user daily/monthly quota:** base free quota vs boosted Pro plan quota (`plans.quotas`).
 
-## 3. Content protection (FR-READ-09, FR-ACC-04)
-- Reader pages are served one at a time (plus at most 5 for prefetch). There is no bulk text
-  endpoint.
-- The copy event handler allows `copy_limit_chars`. Beyond that it truncates and appends a
-  citation (client-side; best effort).
-- PDFs and facsimiles go through signed R2 URLs (5 min). When `watermark` is on, PDFs are stamped
-  per user on the fly (cached per user and file for 24 h) with the user email and order number.
-- Bulk-scraping detection: an unusual per-user page rate (more than 300 pages/hour) throttles and
-  alerts.
-
-## 4. Orders
-- **Server-side pricing:** item prices come from the work policy or the plan in the order
-  currency. A coupon is applied server-side, and the total cannot go below 0.
-- **Order states:**
-  ```mermaid
-  stateDiagram-v2
-    [*] --> pending
-    pending --> awaiting_confirmation: receipt uploaded
-    pending --> paid: card paid
-    pending --> expired: expires_at passed
-    pending --> cancelled: user/admin cancel
-    awaiting_confirmation --> paid: finance confirms
-    awaiting_confirmation --> rejected: finance rejects (reason)
-    rejected --> awaiting_confirmation: new receipt uploaded
-    paid --> refunded: admin refund
-  ```
-- **Expiry:** orders expire after 72 h by default (setting). Expiry does not apply while
-  `awaiting_confirmation`.
-
-## 5. Bank transfer (P1)
-1. The checkout shows the active `bank_accounts` for the order currency (bank, account name and
-   number, IBAN, instructions) plus the order number to write as the transfer note.
-2. The user submits the receipt file (jpg, png, webp, pdf; ≤5 MB; sniffed), the reference, date,
-   amount, and sender name.
-3. Validation:
-   - the amount equals the order total (or a mismatch flag is set for finance);
-   - a duplicate `(bank_account_id, transfer_reference)` across non-rejected receipts gives 409,
-     with a message asking the user to contact support.
-4. Finance review screen: the receipt viewer (signed URL), the order, the user's history, and the
-   Confirm and Reject (with reason) buttons.
-5. Confirming runs `ConfirmTransferPayment` in one DB transaction:
-   - payment `paid`, order `paid`;
-   - entitlements created or the subscription activated (`starts_at = now`, `ends_at = +interval`);
-   - ledger posted;
-   - audit entry;
-   - after commit: notifications (email plus in-app) and a cache bust for that user.
-6. Rejecting moves the payment to `rejected` and the order to `rejected`, and notifies the user
-   with the reason and a "re-upload" link.
-
-## 6. Card payments with Moyasar (P2; needs a Saudi CR and bank account)
-- Moyasar requires a valid Saudi commercial registration (or a freelance licence) and a Saudi bank
-  account linked to it. It reviews the site and its policies before going live. The terms, refund,
-  and privacy pages must exist (FR-EDT-03).
-- **Flow:**
-  1. `POST /orders/{uuid}/payments/card` creates a `payments` row (`initiated`) and returns the
-     Moyasar form configuration (publishable key, amount in halalas, currency SAR,
-     `callback_url`, metadata `{order_uuid, payment_id}`).
-  2. The browser completes 3DS.
-  3. The callback, and separately the webhook, call `FetchMoyasarPayment`. It re-fetches the
-     payment by ID with the secret key and checks:
-     - `status == paid`;
-     - the amount equals `payments.amount_minor`;
-     - the currency matches;
-     - `metadata.order_uuid` matches.
-
-     It then runs `MarkCardPaymentPaid`, which shares its post-payment steps with the transfer
-     confirmation.
-  4. **Idempotency:** `gateway_reference` is unique, and the second call is a no-op.
-- **Webhooks:** verified by the secret token configured in the Moyasar dashboard. The handler
-  returns 2xx fast and processes on the queue. Replays are logged.
-- **Refunds:** an admin action calls the Moyasar refund API and then reverses the ledger.
-- **Currency:** card payments in SAR. Transfer prices may be set in USD, SAR, or YER per plan or
-  work; no automatic FX.
-
-## 7. Subscriptions (FR-COM-05)
-- Activation happens when payment is confirmed. Renewal is a new order; there is no auto-charge in
-  P1. Tokenized recurring billing may be considered with Moyasar in a later phase.
-- Daily jobs:
-  - `subscriptions:remind` sends a reminder 7 days before `ends_at`;
-  - `subscriptions:expire` marks expired ones;
-  - `rentals:expire` handles rentals.
-
-## 8. Ledger and revenue shares (FR-COM-11/12)
-For each paid order item of kind work_purchase or work_rental (amounts are minor units, in the item
-currency):
+## 4. Donations, Donor Wall & optional Pro subscriptions
+### Order kinds & state machine
+Orders only contain `donation` or `subscription` items (`D-016`, `D-017`).
+```mermaid
+stateDiagram-v2
+  [*] --> pending
+  pending --> awaiting_confirmation: receipt uploaded
+  pending --> paid: card paid (Sandbox or Live)
+  pending --> expired: expires_at passed
+  pending --> cancelled: user or admin cancel
+  awaiting_confirmation --> paid: finance confirms
+  awaiting_confirmation --> rejected: finance rejects (with reason)
+  rejected --> awaiting_confirmation: replacement receipt uploaded
+  paid --> refunded: admin refund
 ```
-gross_sales            -total
-gateway_fees           +fee                (card only, when known)
-rights_holder_payable  +round((total-fee) × revenue_share_bp / 10000)
-partner_share          +round((total-fee-holder) × partner_bp / 10000)   (only if the partner setting is active)
-platform_revenue       +remainder          (balances the item to zero)
-```
-- **Subscriptions and donations:** `gross_sales` against `platform_revenue` (P1). Distributing
-  subscription revenue by reads is a P2 option (decision pending: Q-12).
-- **Payouts:** a `payout` entry debits `rights_holder_payable`. Payable equals the sum of credits
-  minus payouts.
-- **Reconciliation:** finance report totals must equal ledger sums. A test covers this.
 
-## 9. Notifications
-| Event | Channels |
-|---|---|
-| Receipt received | user email and in-app; finance in-app plus a daily digest email |
-| Confirmed or rejected | user email and in-app |
-| Subscription expiring | user email (−7 days) |
-| Expired | user in-app |
-| Rights expiring | librarian, 30 days before |
+### Support & Public Donor Thank-You Wall (`FR-COM-07`, `FR-COM-13`)
+- `/support-huruf` offers admin-configured suggested tiers (e.g. per `USD` / `SAR` / `YER`) or any
+  custom free amount above a minimum. Guests and signed-in users can donate.
+- Donors see an explicit opt-in checkbox: «إظهار اسمي في صفحة شكر الداعمين» (`is_public = false` by
+  default), with a custom display name (or «فاعل خير» / anonymous) and optional short note.
+- Upon payment confirmation (and only for non-sandbox orders), opted-in entries appear on
+  `/supporters`; finance/admin can hide or edit abusive text at any time.
+
+### Payment by receipt (`ManualTransferGateway` — live from Day 1, `FR-COM-03/04`)
+1. Checkout lists active `bank_accounts` (banks, Yemeni/regional remittance networks, wallets)
+   enabled in admin settings, with copyable account details and instructions.
+2. Payer uploads the receipt image/PDF (`jpg`, `png`, `webp`, `pdf`; `<= 5 MB`, MIME-sniffed) plus
+   `transfer_reference`, `transfer_date`, `amount_minor`, and `sender_name`.
+3. **Duplicate detection:**
+   - matching `(bank_account_id, transfer_reference)` on any non-rejected receipt returns `409
+     Conflict` (`receipt.duplicate_reference`);
+   - matching `file_sha256` flags a prominent `duplicate_file` warning banner in the finance queue.
+4. **Finance confirmation (`ConfirmTransferPayment`, single DB transaction):**
+   - marks `payment` and `order` as `paid`;
+   - publishes the opt-in `donor_wall_entries` row (if `donation`) or activates the `subscriptions`
+     row (`starts_at = now()`, `ends_at = +interval`) and flushes user quota cache;
+   - writes an immutable `activity_log` audit record;
+   - dispatches receipt confirmation notifications after commit.
+
+### Electronic card payment (`PaymentGateway` — Sandbox Mode + live adapter, `FR-COM-08`, `ADR-0008`)
+- Because the client currently has no Saudi commercial registration or corporate merchant account
+  (`Q-01`, `D-018`), card checkout is implemented behind `PaymentGateway` with:
+  - **`SandboxCardGateway`:** full simulated 3DS challenge page, callback, signed webhook dispatch,
+    failure/decline test cards, and `is_sandbox = true` tagging (sandbox payments never publish to
+    the public donor wall and are filterable/excluded from real financial totals);
+  - **`MoyasarGateway` (and pluggable driver registry):** complete production driver (server-side
+    payment fetch verification of `status == paid`, `amount_minor`, `currency`, and
+    `metadata.order_uuid`; webhook secret verification; unique `gateway_reference` idempotency).
+- Switching from `sandbox` to `live` (or disabling card checkout) is a zero-code setting in
+  Filament (`payments.card_enabled`, `payments.card_mode`, `payments.driver`, encrypted API keys).
+
+## 5. Reporting (`FR-COM-10`, `FR-EDT-08`)
+Finance and admin reports filter donations and Pro subscriptions by date range, payment method,
+currency, and status (excluding `is_sandbox = true` by default, with a toggle to inspect sandbox
+runs) and export directly to Excel (`.xlsx`).

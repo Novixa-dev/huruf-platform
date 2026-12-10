@@ -1,62 +1,34 @@
 # Security and privacy
 
-Targets NFR-SEC-01 (OWASP ASVS level 2 for the relevant chapters) and NFR-PRIV-01.
+Targets NFR-SEC-01 (OWASP ASVS Level 2 controls) and NFR-PRIV-01 (`NVX-HRF-2026-SOW-03` §3.د, §3.ك).
 
 ## 1. Threat model (STRIDE, top items)
 | Asset | Threat | Control |
 |---|---|---|
-| Paid and protected book text | Scraping or bulk download (Information disclosure) | Per-page API with AccessResolver; no bulk endpoints; rate and anomaly limits; signed short-lived file URLs; watermarking; no protected text in SSR/ISR caches or sitemaps |
-| Staff accounts | Credential stuffing, phishing (Spoofing) | Mandatory 2FA for staff; login rate limit; lockout with notification; admin on a separate path with Cloudflare WAF rules |
-| Orders and payments | Fake receipts, replayed webhooks, amount tampering (Tampering) | Server-side pricing; duplicate receipt detection; human confirmation; webhook verification plus server re-fetch; idempotency keys; DB transactions; audit log |
-| Receipts (images with personal data) | Leakage | Private disk, signed URLs (5 min), finance-only access, retention of 3 years (accounting) and then deletion |
-| User data (reading history, notes) | Privacy breach | Owner-only policies; never in logs or analytics; export and deletion; encryption at rest on disk (VPS volume) and in backups |
-| Admin actions | Repudiation | `activity_log` on every model change, plus explicit audit entries for confirmations, refunds, policy changes, and impersonation |
-| AI | Prompt injection through book text; data exfiltration; cost abuse | Passages framed as data; no tools; output escaping; quotas and monthly cap; full-book extraction prompts blocked |
-| Uploads (import, receipts, covers) | Malware, parser exploits | MIME sniffing, size limits, randomized names, private storage, ClamAV scan where configured, extraction in a worker with a timeout and memory limit |
-| Infrastructure | Exposed services | Only 80/443 public (through Cloudflare); Postgres, Redis, and Meilisearch on a private network; SSH key-only, no root login, fail2ban; automatic security updates |
+| Download-restricted & registered-only works | Bulk scraping or unauthorized file download | Per-page API behind `AccessResolver`; no bulk raw-text endpoint; >300 pages/h anomaly throttling; private R2 bucket with 5-min signed URLs checking `Download(format)` and user tier; non-public pages marked `Cache-Control: private, no-store` |
+| Staff & partner accounts | Credential stuffing, session hijacking | Mandatory 2FA for `/admin` staff (`FR-USR-08`); login rate limits; Argon2id hashing; strict `publisher_id` tenant scoping in `/portal` |
+| Donations & Pro subscriptions | Duplicate/forged transfer receipts, replayed webhooks, sandbox spoofing | Server-side totals in integer minor units; duplicate `(bank_account_id, transfer_reference)` (`409`) and `file_sha256` receipt checks; `is_sandbox` isolation (sandbox orders never appear on `/supporters` or live revenue reports); webhook secret check + server-side payment re-fetch + unique `gateway_reference` idempotency |
+| Transfer receipts & rights attachments | Personal/legal document leakage | Stored on private R2 disk only; 5-min signed URLs restricted to `finance`/`librarian`/`admin` policies; 3-year accounting retention |
+| Reader personal data (history, favorites, notes) | Privacy disclosure | Strict owner-only Policies; reading history pause & clear controls; never written to application logs; JSON export and self-service account deletion |
+| Public comments & donor wall notes | Spam, abuse, or XSS | Turnstile/rate limits; mandatory admin moderation on `work_comments`; global and per-work comment kill switches; escaped text rendering |
+| AI & optional WhatsApp integrations | Prompt injection via book text; runaway API spend | Book passages framed strictly as data with zero tool execution; escaped markdown-lite output; per-feature and per-channel kill switches, per-user daily quotas, and hard monthly spend ceilings (`FR-AI-07`) |
+| Uploaded files (Shamela DBs, Word, PDFs, receipts) | Malicious payloads or parser DoS | Magic-byte MIME sniffing, size limits, randomized storage keys, private buckets, isolated queue worker timeouts and memory caps, read-only SQLite URI mode (`?mode=ro`) when probing uploaded `.db` files |
+| Infrastructure | Exposed databases or search ports | Only `80`/`443` public behind Cloudflare WAF; Postgres, Redis, Meilisearch, and local RustFS bound to internal networks / `127.0.0.1`; SSH key-only, `fail2ban`, unattended security updates |
 
 ## 2. Application controls checklist
-- [ ] Sanctum SPA: `SESSION_SECURE_COOKIE=true`, `SameSite=Lax`, `SANCTUM_STATEFUL_DOMAINS`
-  exact, and CORS limited to the web origin with `supports_credentials`
-- [ ] CSRF on all state-changing requests; no `GET` that changes state
-- [ ] Password hashing with argon2id; password rules (min 10 characters, breached-password check)
-- [ ] Policies on every model; `Gate::before` only for super_admin and never for content Download
-- [ ] Form Requests validate every input; Meilisearch filters built from enums only
-- [ ] Output escaping: Blade `{{ }}`, React by default, never `dangerouslySetInnerHTML` except the
-  sanitized snippet HTML from the API (which only contains escaped text plus `<mark>`)
-- [ ] Security headers at the edge and in the app: HSTS, CSP (script-src self plus Moyasar and
-  Turnstile when used), frame-ancestors 'none' (the admin), Referrer-Policy
-  strict-origin-when-cross-origin, Permissions-Policy
-- [ ] Secrets only in `.env` or the server environment; rotation documented; payment keys and
-  payout details encrypted
-- [ ] Dependency audit in CI (`composer audit`, `pnpm audit --prod`), plus Dependabot or Renovate
-- [ ] Error pages show no stack traces (`APP_DEBUG=false` in production); Sentry scrubs PII
+- [ ] Sanctum SPA: `SESSION_SECURE_COOKIE=true`, `HttpOnly`, `SameSite=Lax`, exact `SANCTUM_STATEFUL_DOMAINS`, strict CORS
+- [ ] CSRF protection on all state-changing routes; zero state mutations on `GET`
+- [ ] Argon2id password hashing; minimum 10 characters + compromised-password check
+- [ ] Laravel Policies on every model and Filament Resource; IDOR tests on every `{id}` / `{uuid}` route
+- [ ] Meilisearch filter expressions compiled exclusively from validated enums/IDs (never raw user strings)
+- [ ] HTML escaping everywhere; snippet HTML contains only escaped text plus `<mark>` tags
+- [ ] Security headers: `HSTS`, `CSP`, `frame-ancestors 'none'` on `/admin` and `/portal`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`
+- [ ] Encrypted settings for payment gateway keys and WhatsApp API credentials; zero secrets in git
+- [ ] CI dependency audits (`composer audit`, `pnpm audit --prod`) and pre-launch OWASP ZAP baseline scan
 
-## 3. Privacy (NFR-PRIV-01)
-- **Data minimization:** name, email, password hash, preferences, orders, reading progress,
-  bookmarks, annotations, and AI questions (anonymized after 90 days).
-- **Search logs:** no user ID; a session hash salted daily; 180 days.
-- **Analytics:** a privacy-friendly, cookieless tool (for example Umami self-hosted or Cloudflare
-  Web Analytics).
-- **User rights:** export as JSON (FR-USR-07); deletion anonymizes orders (accounting) and deletes
-  everything else within 30 days, backups included as they expire.
-- **Privacy policy:** in Arabic, drafted in S05 for the client's legal review. Novixa does not
-  give legal advice.
-
-## 4. Copyright workflow
-- No work is published without a verified rights record unless it is `metadata_only`
-  (FR-RGT-03).
-- Owning a digital copy is not permission to publish it. The client confirms rights per batch
-  (Q-05).
-- A takedown process: a contact form category «بلاغ حقوق» reaches an admin queue. The work is
-  switched to `metadata_only` within 48 h pending review.
-
-## 5. Security testing
-- A security-reviewer subagent pass on every PR touching auth, access, payments, uploads,
-  webhooks, AI, or personal data.
-- Before each launch (S06, S10):
-  - OWASP ZAP baseline scan against staging;
-  - a manual IDOR sweep;
-  - a payment tampering test;
-  - a webhook replay test;
-  - a backup restore drill.
+## 3. Privacy & copyright governance
+- **Data minimization:** search analytics store zero user IDs (daily-salted session hash, 180-day
+  retention); donor thank-you wall is strictly opt-in (`is_public = false` by default).
+- **Copyright workflow (`SOW-03` §3.ك, §7):** no work publishes with full text unless a verified
+  `rights_records` entry exists (`FR-RGT-03`). A dedicated «بلاغ حقوق نشر» contact category alerts
+  admins and switches disputed items to `metadata_only` pending review.

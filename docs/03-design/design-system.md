@@ -1,92 +1,97 @@
 # Design system
 
-Huruf should feel like a serious, modern Yemeni knowledge institution: calm, scholarly, and
-trustworthy. It is not a bookstore template. Search comes first, the reading experience is
-comfortable, and the Arabic typography is excellent.
+Huruf («حروف» / `HORUF`) is a premier Yemeni scholarly institution: calm, authoritative, rooted in
+Yemeni heritage, and effortless to read for hours. It is an open academic reference — never a
+commercial e-commerce template. Search comes first, Arabic typography leads, and ornament stays
+refined.
 
-The final palette and logo follow the client's identity (materials checklist M-08). The tokens
-below are the working defaults until then.
+## 1. Brand identity (`D-026`, from official logo & brochure `M-08`)
+The visual palette comes directly from the official Huruf (`حروف / HORUF`) mark — an arched Yemeni
+window formed by Arabic calligraphy — and the five-section taxonomy spread in the client's brochure:
+- **Calligraphic Arch Sage Green:** `#668766` (brand mark) paired with a deeper WCAG AA interactive
+  forest sage (`#3D5A3E`) for primary buttons, active states, and text links on white/paper.
+- **Fresh Yemeni Leaf Green:** `#B0CE80` (`HORUF` logotype & ornamental washes, used for soft pills,
+  hero watermarks, and dark-mode accents).
+- **Window Sky Blue & Sunlit Sand:** `#9CD9EB` (sky arch) and `#FACC94` (sunlit arch), used gently
+  for highlights, badges, and callouts.
+- **Five Brochure Section Accents (`D-019`):** each of the 5 library sections carries its brochure
+  identity color (tuned for AA badge contrast) so researchers recognize document types at a glance.
 
-## 1. Principles
-1. **Search first.** The query box is the hero on the home page and is sticky in the header.
-2. **Text first.** Typography carries the brand. Ornament is used sparingly: one gold accent and
-   a subtle manuscript-inspired pattern in the hero and footer only.
-3. **Calm density.** Information-rich catalog pages with generous whitespace and clear hierarchy.
-4. **Native RTL.** Designed in RTL, not mirrored afterwards.
-5. **Accessible by default.** AA contrast, keyboard paths, and reduced motion.
+## 2. Design principles
+1. **Search first.** The unified search bar is the hero on `/` and stays accessible in the header.
+2. **Text first.** Vocalized Arabic script has generous line-height so tashkeel never clips; subtle
+   watermark geometry from the Huruf arch appears only in hero headers and footers.
+3. **Calm scholarly density.** Rich bibliographic metadata, governorate chips, and facet counts with
+   clean breathing room.
+4. **Native RTL.** Built from the start with CSS logical properties (`ms-`, `me-`, `ps-`, `pe-`,
+   `start-`, `end-`).
+5. **Fast on weak networks & accessible.** WCAG 2.2 AA contrast (`>= 4.5:1`), minimal JS on catalog
+   routes, full keyboard navigation, and `prefers-reduced-motion`.
 
-## 2. Tokens (CSS variables; Tailwind v4 `@theme`)
-| Token | Light | Dark | Use |
+## 3. Tokens (CSS variables; Tailwind v4 `@theme`)
+| Token | Light | Dark | Purpose |
 |---|---|---|---|
-| `--color-ink` | #1B2430 | #E8E6E1 | body text |
-| `--color-muted` | #5B6573 | #A3A9B2 | secondary text |
-| `--color-accent` | #7A1F2B (maroon) | #D0697A | links, primary buttons, focus |
-| `--color-gold` | #B08A3E | #C9A55C | highlights, badges, dividers |
-| `--color-surface` | #FFFFFF | #121418 | cards |
-| `--color-paper` | #F7F3EC | #1A1D22 | page background, reader sepia |
-| `--color-line` | #E3DDD2 | #2B3038 | borders |
-| `--color-success` / `warning` / `danger` | #2E7D4F / #B26A00 / #B3261E | lighter variants | status |
+| `--color-ink` | `#1B2420` | `#E7ECE8` | Primary body & reading text |
+| `--color-muted` | `#536159` | `#A2B0A7` | Secondary metadata & captions |
+| `--color-brand` | `#668766` | `#8EB08E` | Official Huruf logo sage green (brand borders, icons, headers) |
+| `--color-accent` | `#3D5A3E` | `#B0CE80` | AA-accessible primary buttons, links, focus rings (`>= 7.1:1` on white) |
+| `--color-leaf` | `#B0CE80` | `#4A6634` | Soft brand badges, active pills, hero/footer calligraphic wash |
+| `--color-sky` | `#9CD9EB` (text `#1E5670`) | `#35697A` | Info callouts, cross-lingual/AI badges |
+| `--color-sand` | `#FACC94` (text `#6E4815`) | `#7A5626` | Text highlights, featured collection accents, donor badges |
+| `--color-surface` | `#FFFFFF` | `#141917` | Cards, sheets, modals |
+| `--color-paper` | `#F6F5EE` | `#0E1210` | Page background & warm scholarly reading surface |
+| `--color-line` | `#DCE0D7` | `#26302B` | Subtle card & table borders |
+| `--color-success` / `warning` / `danger` | `#2A7247` / `#A86208` / `#B3261E` | lighter AA variants | Status indicators |
 
-- **Radius:** 6px (controls) and 12px (cards).
-- **Shadow:** `0 1px 2px rgb(0 0 0 / .06)` (cards); a raised variant for menus.
-- **Spacing:** a 4px base scale (Tailwind default).
-- **Max content width:** 1200px. The reader uses its own measure.
-- **Breakpoints:** Tailwind defaults. Test at 390px, 768px, 1280px.
-
-## 3. Typography
-| Role | Family | Size / line height | Weight |
+### Five section tokens (matching the official brochure spread)
+| Section key | Arabic | Brochure tint | AA foreground / badge |
 |---|---|---|---|
-| UI body | IBM Plex Sans Arabic | 16 / 1.7 | 400 |
-| UI small | IBM Plex Sans Arabic | 14 / 1.6 | 400 |
-| Headings | IBM Plex Sans Arabic | h1 32/1.35, h2 24/1.4, h3 20/1.45 | 700 / 600 |
-| Display (hero brand) | Amiri | 44 / 1.2 | 700 |
-| Reading text | Amiri (default) or Noto Naskh Arabic | 20 (16–28) / 2.0 | 400 |
-| Numerals in the UI | Plex (tabular in tables) | | |
+| `documents` | الوثائق | `#76A7CC` | `#27577D` on `#EAF3FA` |
+| `manuscripts` | المخطوطات | `#E89369` | `#8C3E19` on `#FDF0E9` |
+| `books` | الكتب | `#83BF6D` | `#2F6620` on `#EEF7EA` |
+| `theses_research` | الرسائل والبحوث العلمية | `#8F70B2` | `#543778` on `#F3EEF9` |
+| `periodicals` | الصحف والمجلات | `#66AD95` | `#23634F` on `#E8F5F0` |
+
+- **Radius:** `8px` (inputs, buttons) and `14px` (cards, panels).
+- **Shadow:** `0 1px 2px rgb(27 36 32 / .06)` on cards; `0 8px 24px rgb(27 36 32 / .10)` on popovers.
+- **Max container width:** `1240px`; reader measure configurable (`55ch` / `68ch` / `82ch` / `100%`).
+- **Viewport verification:** test every UI change at `390px`, `768px`, and `1280px`.
+
+## 4. Typography
+| Role | Family | Size / line-height | Weight |
+|---|---|---|---|
+| UI body | `IBM Plex Sans Arabic` | `16px / 1.7` | `400` |
+| UI secondary | `IBM Plex Sans Arabic` | `14px / 1.6` | `400 / 500` |
+| Headings | `IBM Plex Sans Arabic` | `h1 32/1.35`, `h2 24/1.4`, `h3 20/1.45` | `700 / 600` |
+| Hero display | `Amiri` | `42px / 1.25` | `700` |
+| Reader body | `Amiri` (default) or `Noto Naskh Arabic` | `20px` (`16–30px`) / `2.0` (`1.8–2.3`) | `400` |
+| UI numerals | Western digits (`0–9`, tabular in tables; D-004) | — | — |
 
 Rules:
-- No letter-spacing on Arabic.
-- Do not set Arabic text in all-caps-style Latin fonts.
-- Mixed scripts use `<bdi>`.
-- Diacritics need enough line height that marks don't clip; test with fully vocalized samples.
+- Never apply `letter-spacing` or synthetic oblique/italic to Arabic script.
+- Wrap mixed Arabic/Latin strings (ISBN, DOIs, English queries, URLs) in `<bdi>` or `dir="auto"`.
+- Verify vocalized classical texts in all reader themes so harakat and shadda never collide.
 
-## 4. Components (shadcn/ui based; RTL-checked)
-- **Foundation:** Button (primary, secondary, ghost, link), Input, Select, Combobox, Checkbox,
-  Radio, Switch, Tabs, Dialog, Sheet (drawer from the start side), Popover, Tooltip, Toast,
-  Badge, Skeleton, Pagination, Breadcrumb, Table.
-- **Domain components:**
-  - `SearchBar`: suggestions, keyboard navigation, semantic toggle.
-  - `FacetPanel`: collapsible groups, counts, a year range slider (Hijri/Gregorian switch).
-  - `WorkCard`: cover or a typographic placeholder with the section color, title, people,
-    year, and access badge.
-  - `PageHitCard`: work title, «ج/ص», snippet with `<mark>`.
-  - `AccessBadge`: متاح للجميع / للمسجّلين / للمشتركين / شراء / فهرسة فقط.
-  - `PaywallCard`, `PriceTag` (minor units → display).
-  - `ReaderToolbar`, `TocTree`, `AnnotationPopover`.
-  - `PersonChip`, `CategoryTree`, `CollectionHero`, `StatCounter`.
-  - `ReceiptUploader`: drag and drop, preview, size and type checks.
-  - `OrderStatusTimeline`.
-  - `EmptyState` (illustration-free, text plus action), `ErrorState`.
-  - `HijriGregorianDate`.
-- Every component documents its props, states (loading, empty, error, success), and RTL notes in a
-  short MDX file or a Storybook story (decided in S01).
+## 5. Key domain components (`shadcn/ui` + RTL `DirectionProvider`)
+- `SearchBar`: unified box, typeahead suggestions, semantic & P2 cross-lingual toggles, expandable
+  compound query builder (exact phrase, exclude word, field filter).
+- `SectionTile` (×5) & `GovernorateFilterBar`: visual browse across the 5 brochure sections and 22
+  Yemeni governorates.
+- `WorkCard`: cover or typographic section-tinted cover, title, contributors, Hijri/Gregorian year,
+  governorate chip, and availability/format badges (`PDF`, `نص`).
+- `PageHitCard`: work title, «ج/ص», and vocalized snippet with `<mark>`.
+- `AvailabilityBadge`: «متاح للجميع»، «للعرض دون تنزيل»، «للمسجّلين مجانًا»، «فهرسة فقط».
+- `DownloadFormatMenu`: lists `PDF`, `Word`, `TXT`, `EPUB` with per-tier availability states.
+- `ReaderToolbar`, `ReaderCustomizationSheet` (font, size, colors, theme, page width, line spacing),
+  `SideBySideComparePane`, `ReadAloudBar`, `TocTree`, `SelectionPopover` (4+ highlight colors, note,
+  flexible citation/permalink share, report error).
+- `CitationModal`: toggles for reference, permalink, formatting, academic styles (`APA`, `Chicago`,
+  `MLA`, Arabic, `BibTeX`, `RIS`), and `MARC21`/`Dublin Core` record download, plus one-click
+  WhatsApp share.
+- `DonationCard`, `DonorWallGrid` (`/supporters`), `ReceiptUploader` (drag-and-drop, duplicate
+  reference validation), and `OfflineStorageManager` (PWA/Desktop/Android).
 
-## 5. Page templates
-| Template | Key regions |
-|---|---|
-| Home | Hero search; section tiles (5); featured collections carousel; latest works grid; stats counters; news strip; support CTA |
-| Listing | Breadcrumb; title and count; facet panel (start side, a sheet on mobile); results grid or list toggle; sort; pagination |
-| Work | Cover, title block, people, metadata table; access card with CTA; TOC preview; actions (read, files, cite, share, QR, print order); related works |
-| Person / Publisher | Header with dates or type; bio; works grouped by role or type |
-| Reader | See `docs/02-architecture/reader.md` |
-| Checkout | Order summary; method tabs (transfer, card); bank account cards with copy buttons; receipt form; status timeline |
-| Account | Side nav; library tabs; orders table; preferences |
-
-## 6. Motion and feedback
-- Durations of 150–200 ms, ease-out. Respect `prefers-reduced-motion`.
-- Skeletons for content; spinners only for actions under 1 s.
-- Toasts for confirmations, and inline errors for forms.
-
-## 7. Reuse from the Hadramout Center project
-Review the Hadramout project's RTL layout primitives, header and footer patterns, cards, counters,
-and the OG/SEO setup. Adopt them only after checking code quality and accessibility (task
-S01-T02). Do not copy its branding.
+## 6. Reuse from the Hadramout Center project
+Reuse battle-tested RTL layout primitives, responsive drawers, counters, and OG/SEO helpers from
+`hadramout-center.novixa.dev` after code-quality and `axe` verification (`S01-T02`), applying
+Huruf's distinct green calligraphic identity.
