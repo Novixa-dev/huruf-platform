@@ -151,9 +151,10 @@ def main() -> int:
     sprint_text = {p.name: p.read_text(encoding="utf-8") for p in SPRINTS.glob("sprint-*.md")}
     for line in BACKLOG.read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.split("|")]
-        if len(cells) < 9 or not PATTERNS["HRF"].fullmatch(cells[1]):
+        story = cells[1].strip("*~") if len(cells) > 1 else ""
+        if len(cells) < 9 or not PATTERNS["HRF"].fullmatch(story):
             continue
-        story, frs, sprint, status = cells[1], cells[3], cells[6], cells[8]
+        frs, sprint, status = cells[3], cells[6], cells[8].strip("*~")
         covered.update(PATTERNS["FR"].findall(frs))
         if status == "deferred":
             continue

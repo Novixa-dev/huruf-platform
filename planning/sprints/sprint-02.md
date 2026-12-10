@@ -1,65 +1,69 @@
-# Sprint 02: Catalog admin, rights, editorial workflow, import v1 and the pilot batch
+# Sprint 02: Filament admin, rights registry, Shamela/PDF/Word import pipeline, and 300-book pilot
 
 | | |
 |---|---|
-| Weeks | W4–W5 |
-| Goal | Librarians manage the catalog in the admin, and the first 300 books flow from files to draft works through the full pipeline |
-| Stories | HRF-032, HRF-033, HRF-035, HRF-040, HRF-050, HRF-051, HRF-052, HRF-053 |
-| Estimate | 60 h of ~70 h capacity |
-| Milestone | M2 Pilot (internal) |
+| Weeks | W4–W5 (`22 Dec 2026 – 4 Jan 2027`) |
+| Goal | Editorial staff manage the 5-section catalog, rights, and settings in Filament, and the first 300 books (from Al-Maktaba Al-Shamela, PDF, and Word, with companion PDFs linked) flow end to end into draft works |
+| Stories | HRF-032, HRF-033, HRF-035, HRF-040, HRF-050, HRF-051, HRF-052, HRF-053, HRF-057 |
+| Estimate | 70 h across the 4-engineer team |
+| Milestone | M2 Pilot (300 books) & admin ready for staging |
 
 ## Entry criteria
-- The P1 data model is frozen (M1).
-- The full book set (M-04) received, or at least the pilot 300.
+- P1 data model frozen (M1).
+- Sample `b01-sample` audited and pilot batch `b02-pilot` (300 books) received (M-02, M-04).
 
 ## Exit criteria
-- 300 pilot books ingested as drafts, with a QA report and a client summary.
-- Python and PHP normalizers agree on every golden case.
-- Librarians can create, review and publish a work in the admin.
+- 300 pilot books ingested as drafts (with Shamela TOC/volumes/pages preserved and companion PDFs attached where present), QA report recorded, and Thursday client count updated.
+- Python and PHP Arabic normalizers match 100% on golden fixtures.
+- Librarians can create, classify by section & governorate, attach rights, review, and publish a work in Filament.
 
 ## Tasks
-- [ ] **S02-T01** Extractor hardening on the real sample (HRF-050) · 8 h
-  - AC: every problem found in S00-T08 reproduced as a synthetic fixture and fixed; HTML and EPUB extraction; optional metadata sheet (CSV/XLSX) mapped onto HBIF metadata; failure rate on the sample below 2%.
+- [ ] **S02-T01** Document extractor hardening on real sample issues (HRF-050) · 8 h
+  - AC: every issue found in `S00-T08` reproduced as a synthetic test and fixed; `DOC` (LibreOffice), `HTML`, and `EPUB` extraction; optional CSV/XLSX metadata mapping onto HBIF; sample failure rate `< 2%`.
   - Plan:
   - Result:
 - [ ] **S02-T02** PHP `ArabicNormalizer` port with golden parity tests (HRF-051) · 4 h
-  - AC: `apps/api/app/Domain/Search/ArabicNormalizer.php` implements `searchKey`, `cleanDisplay`, `withOffsets`; a Pest test runs every case in `tools/huruf_tools/fixtures/arabic-normalization.golden.json`; same `NORMALIZER_VERSION`.
+  - AC: `apps/api/app/Domain/Search/ArabicNormalizer.php` implements `searchKey`, `cleanDisplay`, `withOffsets`; Pest parity suite passes every case in `tools/huruf_tools/fixtures/arabic-normalization.golden.json` with identical `NORMALIZER_VERSION`.
   - Plan:
   - Result:
-- [ ] **S02-T03** `php artisan huruf:import` ingest command (HRF-051) · 6 h
-  - AC: `--dry-run` report (new, updated, duplicates, unmatched people and publishers); idempotent by sha256; authority matching by normalized names; works created as `draft`, `needs_review` below score 70; queued page inserts; Pest tests with HBIF fixtures.
+- [ ] **S02-T03** `php artisan huruf:import` ingest command with companion PDF linking (HRF-051, HRF-057) · 6 h
+  - AC: `--dry-run` report (new, updated, duplicates, unmatched people/publishers, matched companion PDFs); idempotent by `sha256`; multi-volume & TOC insertion; attaches companion PDF/DOCX/EPUB files to the created work; Pest tests.
   - Plan:
   - Result:
-- [ ] **S02-T04** Filament catalog resources (HRF-032) · 14 h
-  - AC: type-aware work form; people, publishers, category tree, collections, serials, events and tags resources; Arabic labels; filters and bulk actions; policy-checked; Pest tests per resource.
+- [ ] **S02-T04** Filament catalog resources across the 5 sections and governorates (HRF-032) · 14 h
+  - AC: type-aware work form, governorate multi-select, people, publishers/institutions, 5-section category tree, collections & curated reading lists, serials, events, and tags in Arabic RTL; policy-protected; Pest tests per resource.
   - Plan:
   - Result:
-- [ ] **S02-T05** Editorial workflow and review queue (HRF-033) · 6 h
-  - AC: submit, return with note, approve, publish, archive; state machine tests; review queue page; activity log entries.
+- [ ] **S02-T05** Editorial workflow and review queue (`draft` → `in_review` → `published`) (HRF-033) · 6 h
+  - AC: submit, return with reviewer comment, approve, publish, archive; state-machine tests; dedicated review queue; audit log entries.
   - Plan:
   - Result:
-- [ ] **S02-T06** Rights holders and rights records (HRF-040) · 5 h
-  - AC: verification status, documents on the private disk, expiry alerts; unverified rights force `metadata_only` (tested now, enforced by AccessResolver in S04).
+- [ ] **S02-T06** Rights holders and per-work rights registry (HRF-040) · 5 h
+  - AC: source, permission basis, private attachment uploads, availability scope notes, verification, and 30-day expiry alerts; unverified rights force `metadata_only` (`FR-RGT-03`).
   - Plan:
   - Result:
-- [ ] **S02-T07** Settings pages: site, payments, AI, backups, search (HRF-035) · 4 h
-  - AC: spatie/laravel-settings groups with Filament pages; validation; defaults per D-005 and D-006.
+- [ ] **S02-T07** Typed system settings: site identity, cost-feature switches/quotas/monthly caps, payment methods, notification channels, backups, search (HRF-035) · 5 h
+  - AC: `spatie/laravel-settings` groups with Filament pages; per-feature kill switches, audience selectors (`public`/`registered`/`subscribers`), monthly spend caps, and payment/notification toggles; encrypted secrets; defaults per D-006, D-016, D-017.
   - Plan:
   - Result:
-- [ ] **S02-T08** Admin import UI (HRF-052) · 8 h
-  - AC: batches list, upload, dry-run results, authority merges, approve and re-process; only staff with the import permission.
+- [ ] **S02-T08** Permanent Filament import UI for staff (HRF-052) · 8 h
+  - AC: upload batches (Shamela `.db`/`.bok`, DOCX/DOC, PDF, optional metadata sheet), live extraction status, quality scores, companion PDF pairing review, authority merges, approve, and re-process.
   - Plan:
   - Result:
-- [ ] **S02-T09** Pilot batch b02: 300 books end to end (HRF-053) · 5 h
-  - AC: runbook §2 followed; QA sample recorded in `data/reports/b02-pilot/qa.md`; counts in PROGRESS "Content migration"; Arabic summary sent to the client (counts only).
+- [ ] **S02-T09** Pilot batch `b02-pilot`: 300 books end to end (HRF-053) · 5 h
+  - AC: runbook §2 executed; QA sample recorded in `data/reports/b02-pilot/qa.md`; PROGRESS "Content migration" updated; Arabic batch summary sent in Thursday report.
   - Plan:
   - Result:
 - [ ] **S02-T10** Sprint review · 1 h
   - Result:
+- [ ] **S02-T11** Al-Maktaba Al-Shamela corpus tuning (`master.db` metadata enrichment, category/governorate mapping, and PDF pairing manifest) (HRF-057) · 8 h
+  - AC: maps Shamela author bios/dates, book descriptions, and Shamela categories onto Huruf's 5-section taxonomy; matches companion PDFs by book ID or normalized title+author; tested on synthetic v4 SQLite and v3 `.bok` corpora.
+  - Plan:
+  - Result:
 
 ## Client this sprint
-- Full book set (M-04) and rights confirmation for the pilot batch (M-05, Q-05).
-- 50–100 real research queries for the search evaluation (M-12, Q-09).
+- Deliver remaining batches of the 3,000-book corpus (M-04) and confirm rights basis for `b02-pilot` (M-05, Q-05).
+- Review drafted researcher search queries (M-12, Q-09).
 
 ## Review (filled by /sprint-review)
 - Demo:

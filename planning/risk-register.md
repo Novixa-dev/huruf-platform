@@ -1,25 +1,22 @@
 # Risk register
 
-**Scales.** Probability and Impact use L/M/H. Severity = P × I.
+Likelihood (`L`) and Impact (`I`): `L` / `M` / `H`. Owner: `N` = Novixa · `C` = Client · `X` = External.
 
-**Owner.** N = Novixa · C = Client · X = external.
-
-Review at every sprint review.
-
-| ID | Risk | P | I | Sev | Mitigation | Owner | Affects | Status |
+| ID | Risk | L | I | Score | Mitigation | Owner | Affects | Status |
 |---|---|---|---|---|---|---|---|---|
-| R-01 | Book files are messier than assumed (scenario C) | M | H | H | Sample audit in W1; scanned material handled by agreement; extractor fixes driven by tests | N/C | Time | open |
-| R-02 | Client materials arrive late (samples, files, texts, rights) | H | H | H | Materials checklist with dates; the schedule shifts by the delay (contract); work in parallel on synthetic data | C | Time | open |
-| R-03 | Rights not confirmed, so works can't be published | M | H | H | `metadata_only` fallback; rights confirmation per batch; publish only confirmed batches | C | Scope | open |
-| R-04 | Arabic search relevance below expectations | M | H | H | Golden normalizer; evaluation set with targets; hybrid search; synonyms; optional stem field | N | Quality | open |
-| R-05 | Moyasar approval delayed or refused | M | M | M | Launch on transfers; start the application in W1; policy pages ready | C/X | Scope | open |
-| R-06 | Meilisearch memory exceeds VPS RAM with ~1M pages plus vectors | M | M | M | Monitor in S04; 16 GB plan; split the search VPS if needed; tune the embedding template size | N | Cost | open |
-| R-07 | Scope creep from enthusiastic feedback | H | M | H | Written scope per path; change requests with estimates; Inbox triage | N/C | Time, cost | open |
-| R-08 | Single-developer capacity (illness, other projects) | M | H | H | Claude-assisted velocity; 3-week buffer in P1; no parallel large projects during P1 | N | Time | open |
-| R-09 | Thin margin on the special price | H | M | H | Strict scope; track hours weekly; paid maintenance after month 3; partner-share option | N | Profit | open |
-| R-10 | Payment installments delayed after the first payment | M | M | M | Milestone acceptance; code ownership transfers on full payment | C | Cash | open |
-| R-11 | Security incident (scraping, account takeover, fake receipts) | L | H | M | Controls in security-and-privacy.md; reviews; monitoring | N | Trust | open |
-| R-12 | Data loss | L | H | M | Weekly (configurable) off-site backups; restore drill; R2 versioning | N | Trust | open |
-| R-13 | AI costs grow unexpectedly | L | M | L | Quotas, monthly cap, caching; features can be toggled | N/C | Cost | open |
-| R-14 | Client feedback slow at milestones | M | M | M | 3-working-day review window; silence counts as acceptance after 7 working days (contract) | C | Time | open |
-| R-15 | Third-party changes (framework versions, APIs, pricing) | M | L | L | Pin versions; follow upgrade guides; abstractions for payment and AI | N | Time | open |
+| R-01 | **Al-Maktaba Al-Shamela schema variance** (`.bok` Access Jet v3 vs v4 SQLite `master.db` + `<id>.db`) or messy companion PDF/Word mappings slow the 3,000-book import | M | H | H | Audit and build against the Week 1 sample (`b01-sample`, Q-16) before anything else; `huruf_tools` supports both v4 SQLite and v3 `.bok`; scanned-only PDFs without text are outside OCR scope (`SOW-03` §7, D-022) and catalogued as PDF-view or reported cleanly | N/C | Time | open |
+| R-02 | Client materials arrive late (sample books, full 3,000-book batches, domain choice, public support bank accounts) | H | H | H | Track M-01…M-15 in every Thursday weekly report; Agreement Art. 3 extends deadlines automatically by any material/approval delay; build and test on synthetic fixtures in parallel | C | Time | open |
+| R-03 | Rights basis or permission attachments missing for some batches | M | M | M | Owner confirmed only public-domain or authorized works are published (Q-05); unverified works automatically remain `metadata_only` (`FR-RGT-03`) until verified | C | Scope | open |
+| R-04 | Arabic search relevance (definite article `الـ`, spelling variants, Yemeni place names) or P2 cross-lingual relevance falls below researcher expectations | M | H | H | Golden normalizer v1 + Meilisearch Arabic tokenizer; 50–100 query evaluation gate (`search:eval`); hybrid embeddings; admin synonyms | N | Quality | open |
+| R-05 | Client does not yet have a corporate entity / merchant account for live electronic card acquiring (Q-01) | H | L | M | Mitigated by contract design (`SOW-03` §3.هـ, D-018): receipt upload works from Day 1, and card payment ships fully tested in **Sandbox Mode** behind `PaymentGateway` for zero-code activation whenever credentials arrive | C/X | Ops | mitigated |
+| R-06 | Meilisearch RAM usage grows with ~700k–1M pages plus hybrid/multilingual vectors | M | M | M | Measure on pilot in S03/S04; upgrade VPS from 8 GB to 16 GB RAM when full page embeddings load; tune embedding template length | N | Cost | open |
+| R-07 | Scope expansion from open feedback loops ("open revisions within scope" in Agreement Art. 6) | M | M | M | Anchor every request against `NVX-HRF-2026-SOW-03`; welcome in-scope UX refinements; route large out-of-scope additions (e.g. OCR of scans, native OS rewrites) to Agreement Art. 9 change agreement or Inbox | N/C | Time | open |
+| R-08 | Coordination overhead or merge conflicts across the 4-engineer Novixa team | L | M | L | Clear domain ownership (`PMP-01` §1), isolated git worktrees/branches per task, atomic PRs, single client coordinator (Abdulrahman), and `make check-docs` + CI guards on every push | N | Quality | open |
+| R-09 | Fixed-price partnership budget requires disciplined engineering velocity | M | M | M | Reuse proven RTL patterns, rely on Shamela's existing cataloging/TOC instead of manual re-entry, keep scope aligned to SOW v3.0, and automate QA checks | N | Effort | open |
+| R-10 | Milestone payment timing after kickoff uses flexible installments | M | L | L | Agreed milestone sign-offs before invoicing; source-code repository remains under Novixa and transfers upon full payment per Agreement Art. 8 | C | Cash | open |
+| R-11 | Scraping of full books, spam comments, or duplicate/forged payment receipts | M | H | H | Per-page API behind `AccessResolver`, rate/anomaly throttling (300 pages/h alert), private signed file URLs, duplicate transfer-reference & file-hash detection, moderated comments with kill-switch, Turnstile on forms | N | Trust | open |
+| R-12 | Data loss or server failure | L | H | M | Configurable off-site R2 backups (weekly default, Friday 03:00 Asia/Aden), automatic pre-import/pre-deploy backups, and mandatory restore drill before launch | N | Trust | open |
+| R-13 | Variable operating costs (AI tokens or optional WhatsApp Business messages) spike unexpectedly | M | M | M | Low default quotas, per-feature and per-channel kill switches, audience gates (`public`/`registered`/`subscribers`), response caching, and hard monthly budget cap with automatic shutoff (`FR-AI-07`, `FR-EDT-07`) | N/C | Cost | open |
+| R-14 | Slow milestone sign-off from client schedule | M | M | M | Single direct contact with Dr. Mohammed; biweekly 30-min live demos; Agreement Art. 6 allows advancing after **10 working days** without substantive objections | C | Time | open |
+| R-15 | Upstream breaking updates in third-party libraries (e.g. PyMuPDF major releases, framework minors) | M | M | M | Pin compatible version ranges in lockfiles and `pyproject.toml` (e.g. `pymupdf>=1.24,<2`), verify behavior with real-fixture tests (`D-009`), and abstract AI/payment/WhatsApp providers | N | Maint | open |
+| R-16 | App Store / Google Play review delays or desktop OS signing warnings in Phase 2 | M | M | M | Direct-download PWA, Windows/macOS (`Tauri`), and Android (`.apk`) ship from `/apps` immediately; request client's Apple & Google developer accounts early by W16 (`M-14`) | C/X | Time | open |

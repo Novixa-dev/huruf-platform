@@ -1,78 +1,96 @@
 # Vision and scope
 
 ## Vision
-Huruf (حروف) is the first digital reference for Yemeni knowledge. A researcher types one query and
-reaches the exact book, page, manuscript, or document in seconds. They read comfortably on any
-device, can ask the library a question and get an answer that cites its sources, and trust that
-every item is catalogued, rights-cleared, and preserved.
+Huruf («حروف») is the premier open digital reference for Yemeni knowledge across all Yemeni
+governorates. A researcher types one query — in Arabic, by meaning, or even in another language —
+and reaches the exact book, manuscript, historical document, thesis, or periodical page in seconds.
+They read comfortably on web, desktop, or mobile (even offline where permitted), cite passages with
+exact volume and printed-page references, compare editions side by side, ask the library questions
+grounded in cited sources, and trust that every item is catalogued, rights-cleared, and preserved.
 
 ## From the client's brochure (primary source, preserved terms)
-- **Name:** المكتبة الرقمية اليمنية «حروف» (HORUF), a program of Dar Al-Wifaq Modern Publishing
-  and Distribution since 2018. Partners: Yemeni universities, publishers, academics, research
-  centers, and scholarly associations.
+- **Name:** المكتبة الرقمية اليمنية «حروف» (`HORUF`), an electronic knowledge-bank program initiated
+  by Dar Al-Wifaq Modern Publishing and Distribution since 2018 in partnership with Yemeni
+  universities, publishers, academics, research centers, and scholarly associations.
+- **Cover motto:** حروف يمانية تناثرت في بطون الكتب واجتمعت بين يديك في مكتبة رقمية شاملة.
+- **Slogan:** الريادة في قواعد المعلومات اليمنية.
 - **Vision:** تكوين بيئة معلوماتية علمية منظمة في جميع فروع المعارف اليمنية.
 - **Mission:** خدمة الباحث الأكاديمي ومن في حكمه بتأمين قواعد معلومات علمية يمنية متخصصة على غرار
-  قواعد المعلومات العالمية.
-- **Slogan:** الريادة في قواعد المعلومات اليمنية.
-- **Sections:**
-  - الوثائق
-  - المخطوطات والكتب (subjects: علوم شرعية، لغة وأدب، علوم إنسانية، علوم تطبيقية، معارف عامة)
-  - الرسائل والبحوث العلمية
-  - الصحف والمجلات
+  قواعد المعلومات العالمية، وتقريبها للباحثين، والمساهمة في إثراء المحتوى العلمي اليمني والعربي في
+  شبكة الإنترنت العالمية.
+- **Five sections (per the brochure taxonomy spread and `NVX-HRF-2026-SOW-03` §3.ط; D-019):**
+  1. **الوثائق** (`documents`): الوثائق الشخصية، الوثائق الحكومية والسياسية، الوثائق التعليمية،
+     الوثائق الإدارية، وثائق متنوعة.
+  2. **المخطوطات** (`manuscripts`): العلوم الشرعية، علوم اللغة والأدب، العلوم الإنسانية، العلوم
+     التطبيقية، المعارف العامة.
+  3. **الكتب** (`books`): العلوم الشرعية، علوم اللغة والأدب، العلوم الإنسانية، العلوم التطبيقية،
+     المعارف العامة.
+  4. **الرسائل والبحوث العلمية** (`theses_research`): رسائل الدكتوراه، رسائل الماجستير، بحوث
+     الندوات، بحوث المؤتمرات، البحوث التكميلية.
+  5. **الصحف والمجلات** (`periodicals`): الصحف اليومية، المجلات العلمية المحكمة، المجلات الثقافية
+     والأدبية، المجلات السياسية والفكرية، مجلات المرأة والطفل.
+- **Geographic scope:** pan-Yemeni across all governorates and regions, with governorate-level
+  classification and search filtering from launch (D-020).
 - **Publishing rules:**
   - scientific value;
   - not confidential;
   - does not incite strife;
   - Yemeni author or Yemeni subject;
-  - author or publisher consent where rights exist;
-  - a formal agreement with the publishing body for periodicals and conference proceedings.
-- **Reported:** more than 700,000 pages added by end of 2022. The 2023–2026 plan covers 2M pages
-  of books and research, 100k pages of manuscripts, and 500k pages of documents. What was achieved
-  is an open question, Q-03.
+  - author or publisher consent where intellectual property rights exist;
+  - a formal agreement with the publishing or organizing body for periodicals, seminars, and
+    conference proceedings.
+- **Existing digital archive (`Q-02`, `Q-03`):** more than 700,000 pages compiled on **Al-Maktaba
+  Al-Shamela («المكتبة الشاملة»)**, of which the initial ~3,000 books (in Shamela databases, PDF,
+  and Word) are imported into Huruf during Phase 1. Long-term brochure targets cover +2M pages of
+  books/research, 100k pages of manuscripts, and 500k pages of historical documents.
 
 ## What Huruf is (and is not)
-- **It is** a research library and database: rigorous cataloguing, Arabic search across metadata
-  and full text, a reader, rights management, and sustainable access models.
-- **It is not** a bookstore template, a copy of ketabonline.com, or a social network.
+- **It is** an open-access research library and scholarly database: rigorous cataloging, pan-Yemeni
+  governorate taxonomy, Arabic full-text and semantic search, a customizable research reader,
+  rights governance, voluntary donor support, and optional Pro subscriptions strictly for
+  cost-bearing advanced tools (ADR-0011).
+- **It is not** a paid e-book store, a rental shop, a copy of `ketabonline.com`, or an unmoderated
+  social network.
 
 ## Users
-- **Researchers and graduate students:** the primary users.
-- **General readers** interested in Yemen.
-- **Editorial staff (Dar Al-Wifaq):** editors, reviewers, librarian, finance.
-- **Contributing institutions** (universities, publishers): Phase 2 portal.
-- **Rights holders:** they see reads and earnings in Phase 2.
+- **Researchers, academics, and graduate students:** the primary users.
+- **General readers** interested in Yemeni history, literature, and heritage.
+- **Editorial and administrative staff:** editors, reviewers, librarian/content lead, finance
+  officer, and platform administrator.
+- **Supporters and Pro subscribers:** donors supporting the library and researchers subscribing to
+  expanded cost-bearing AI quotas.
+- **Contributing institutions** (universities, research centers, publishers): Phase 2 submission
+  portal (`/portal`).
 
-## Scope by phase (Integrated path, the recommended contract)
-| Phase | Weeks | Outcome |
-|---|---|---|
-| **P1: Launch** | 1–12 | Five sections; catalog and admin; Arabic keyword and semantic search; reader; accounts; access policies; subscriptions, purchases, and donations by **bank transfer with receipt**; the AI cataloging assistant; news, events, and media; SEO; the client's ~3,000 text books imported by Novixa; launch |
-| **P2: Completion** | 13–20 | "Ask Huruf" (RAG) and summaries; **Moyasar card payments** (once the merchant account is approved); English UI; contributor portal and publisher dashboard; revenue shares and payouts; institutional access; map, timeline, and people dictionary; advanced research tools; reviews; read-aloud; PWA offline reading; store apps (Capacitor) |
+## Agreed scope by phase (`NVX-HRF-2026-SOW-03` v3.0 — Integrated Platform)
+The client approved the complete **Integrated Platform (both phases)** (`D-015`). Earlier Start (`S`)
+and Launch (`L`) proposal variants and book-sales/royalty features are superseded.
 
-### Contract paths
-The client may choose a lighter path. Every story in `planning/backlog.md` is tagged with the
-paths that include it.
-- **S (Start):** five sections, search, reader, accounts, admin, rights, free and paid access with
-  transfer payment, and the import.
-- **L (Launch):** all of P1, plus card payments.
-- **I (Integrated):** P1 and P2.
+| Phase | Weeks | Target window | Outcome |
+|---|---|---|---|
+| **P1: Launch** | 1–12 | `2026-12-01` → `~2027-02-22` | Five sections and governorate classification; catalog and RTL Filament admin; granular free-access and multi-format download policies (`PDF`, `Word`, `TXT`, `EPUB`); Arabic keyword, compound, and semantic search; full research reader (saved customization, multi-color highlights, notes, bookmarks, favorites, reading lists, history, read-aloud, side-by-side text comparison, error reports, PDF/facsimile viewer); academic citations, deep-link passage sharing, moderated comments, QR codes, and print-copy requests; Google Scholar meta tags and MARC21/Dublin Core/BibTeX/RIS catalog export; AI cataloging assistant and cost/budget controls; donations (with opt-in donor thank-you wall) and optional Pro subscriptions via **receipt upload**; email and in-app notifications + announcements; ~3,000 books imported from **Al-Maktaba Al-Shamela, PDF, and Word** (linking PDFs to text); production launch |
+| **P2: Completion** | 13–20 | `2027-02-23` → `~2027-04-19` | **Ask Huruf** (citation-grounded RAG), reader chapter/paper summaries, term explanations, and person lookups; **cross-lingual semantic search** (search in English/other languages to find Arabic content); **electronic card payment** built and tested in Sandbox Mode behind `PaymentGateway` (ready for instant live activation upon merchant credentials); **English UI** (`/en`); **partner/contributor portal** (`/portal`) and institutional access; **interactive Map of Yemen, Historical Timeline, and People & Places Dictionary**; **installable PWA, direct-download Windows/macOS Desktop (`Tauri`) and Android (`Capacitor`) apps** with offline reading, sync, and storage management, plus **Apple App Store and Google Play** submissions; **extended notifications** (Browser Push, App Push, and optional WhatsApp Business) |
 
-Deferred features can be added later at the same terms without a rebuild. The architecture keeps
-every P2 feature additive.
+## Out of scope (`NVX-HRF-2026-SOW-03` §7, unless separately agreed)
+- External provider and consumption fees: hosting, domain registration, payment gateway fees, Apple
+  and Google developer store accounts, AI API consumption, and WhatsApp Business messaging fees
+  (paid directly by the client in the client's name; configured by Novixa at no extra charge).
+- Separate native codebases per operating system (desktop and mobile apps are built from the
+  platform itself via PWA, Tauri, and Capacitor; ADR-0013).
+- Linguistic proofreading of book texts, and OCR / digitization of non-text scanned materials that
+  have no text source (agreed separately after inspection; ADR-0012).
+- Intellectual-property clearance of content itself (remains the owner's responsibility; the
+  platform provides the rights registry and access controls to enforce it).
 
-## Out of scope (unless separately agreed)
-- Proofreading of book text.
-- Human transcription of scanned material. The OCR **tooling** is in P2 scope; human
-  proofreading is not.
-- Fully native mobile apps; the store apps are a Capacitor wrapper of the web app.
-- Hosting, domain, gateway, app-store, and AI usage fees, which the client pays directly.
-
-## Success criteria at launch (P1)
-1. At least 95% of the delivered text books are published or in review with verified metadata.
-   Every exception is listed in the batch reports.
-2. Keyword search p95 is under 300 ms on the full corpus. The evaluation set reaches recall@10
-   ≥ 0.85.
-3. A purchase or subscription by bank transfer can be completed end to end, with finance
-   confirmation, in under 5 minutes of staff time.
-4. Core Web Vitals pass on mobile for the home, work, search, and reader pages.
-5. Client staff can add, review, and publish a work without Novixa's help, after 3 training
-   sessions.
+## Success criteria at Phase 1 launch
+1. At least 95% of the ~3,000 delivered books (Shamela, PDF, Word) are imported with preserved
+   structure, companion PDF links where provided, and verified metadata; every exception is
+   documented with its reason in the batch reports.
+2. Keyword search p95 is under 300 ms on the full corpus, and the evaluation set reaches
+   `recall@10 >= 0.85`.
+3. A donation or Pro subscription payment by receipt upload can be submitted and confirmed by
+   finance in under 2 minutes of staff time, updating the donor wall (when opted in) or activating
+   Pro quotas atomically.
+4. Core Web Vitals pass on mobile 4G for home, work, search, and reader pages.
+5. Client editorial staff can import, review, set access/download rules, and publish works
+   independently after the launch training sessions.
