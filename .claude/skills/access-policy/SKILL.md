@@ -13,14 +13,15 @@ paths:
 Full spec: `docs/02-architecture/access-and-commerce.md`.
 
 ## Modes
-`public`, `registered`, `subscribers`, `purchase`, `rental`, `preview`, `search_only`,
-`metadata_only`, `institutional`.
+`public` (default, online view; download off unless enabled), `registered`, `search_only`,
+`metadata_only`, `institutional` (P2). (No paid book purchases or rentals; ADR-0011.)
 
 ## Resolution
 For a work, the first policy found wins, in this order:
 1. **work** policy (`access_policies.scope_type = work`)
-2. **rights holder** policy (`scope_type = rights_holder`, for the work's rights holder)
-3. **platform** default (`scope_type = platform`, exactly one row)
+2. **collection** / **category** / **section** policy
+3. **rights holder** policy (`scope_type = rights_holder`)
+4. **platform** default (`scope_type = platform`, exactly one row)
 
 A work with no verified rights record is forced to `metadata_only` until the rights record is
 verified (FR-RGT-03).
@@ -30,20 +31,20 @@ Ask `AccessResolver::decide(?User $user, Work $work, Capability $cap)`, where `C
 - `ViewMetadata`
 - `SearchSnippet`
 - `ReadPage(int $seq)`
-- `Download`
-- `Print`
+- `Download(DownloadFormat $format)` (`pdf` | `docx` | `txt` | `epub`)
+- `CacheOffline`
 - `AiCite`
 
-It returns a `Decision` with `allowed`, `reason`, `preview` (`allowedSeqs`, `offers` such as
-purchase price or plans), and `watermark`.
+It returns a `Decision` with `allowed`, `reason`, `preview` (`allowedSeqs`), `downloadTier`, and
+`allowedFormats`.
 
 ## Grants
 Access is allowed when any of these holds:
 - the mode is `public`;
 - the mode is `registered` and the user is logged in;
-- the mode is `subscribers` and the user has an active subscription whose plan covers the work;
-- the user holds an entitlement row of kind purchase, rental (not expired), or grant;
-- the user has an institutional license matched by email domain (Phase 2).
+- the user has an institutional license matched by email domain (Phase 2);
+- for `Download(format)`: the user meets `download_tier` (`public`, `registered`, or `subscribers`
+  with an active Pro subscription) AND `format` is in `allowed_formats`.
 
 Staff with the `content.read_any` permission bypass for review.
 

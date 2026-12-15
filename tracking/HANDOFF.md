@@ -1,43 +1,41 @@
 # Handoff
 
-_Rewritten at every `/end-session` (60 lines max). Last update: 2026-11-20, setup session._
+_Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-15, SOW v3.0 alignment session._
 
 ## Where we are
-- Sprint 00 (W1, Foundation and discovery): 4 of 9 tasks done.
-- The repository, documentation, plans, tracking and the Claude Code operating system are in
-  place. `huruf_tools` v0.1 works end to end on synthetic data (263 tests).
-- The project has not formally started: the agreement and first payment (M-01) and the book
-  sample (M-02) are pending on the client side.
+- Sprint 00 (W1, Foundation & SOW v3.0 alignment): **5 of 9 tasks done**.
+- The repository is fully updated to match **Final Scope v3.0 (`NVX-HRF-2026-SOW-03`)**,
+  `NVX-HRF-2026-MOM-01`, `NVX-HRF-2026-AGR-01`, `NVX-HRF-2026-PMP-01`, and the official Huruf
+  (`حروف / HORUF`) logo & brochure received `2026-12-01`.
+- `huruf_tools` 0.2.0 supports Al-Maktaba Al-Shamela v4 SQLite (`.db` + `master.db`) and v3 `.bok`
+  (via `mdbtools`), multi-volume HBIF 1.0 with footnotes/TOC, and PDF presentation-form fixes
+  (265 tests passing, `ruff` clean, `check_docs.py` 0 errors).
 
 ## Just done
-- S00-T01 Claude Code operating system and all docs.
-- S00-T02 versions pinned: PHP 8.4 required (D-010); RustFS replaces MinIO locally (D-008).
-- S00-T03 `huruf_tools`: normalizer (golden fixtures), audit, DOCX/DOC/TXT/PDF extraction to
-  HBIF, schema validation, quality score, duplicates. PDF right-to-left repairs (D-009).
-- S00-T04 compose services, Makefile, CI (guards, tools, docs).
+- `.gitattributes` added to enforce LF on hooks, Makefile, and Python scripts across Windows/Linux.
+- Added `ADR-0011` (free-access library, donations + donor wall, optional Pro AI subscriptions),
+  `ADR-0012` (Shamela import + companion PDF linking + out-of-scope OCR boundary), `ADR-0013`
+  (PWA + Tauri Desktop + Android APK + P2 stores), amended `ADR-0008` (Sandbox-tested card gateway),
+  and recorded `D-015…D-026`.
+- Updated client dossier (`Q-01…Q-15` answered, `Q-16/Q-17` added), PRD v2.0, 5-section + 22
+  governorate schema, API contract, design system (official Huruf sage/leaf green palette),
+  roadmap, backlog, and S00–S10 sprint plans.
+- Upgraded `huruf_tools` to `0.2.0` with Shamela extractors and multi-volume HBIF.
 
 ## Next actions (developer machine)
-1. Install the prerequisites in START-HERE §2 (PHP 8.4, Docker, Node 24, pnpm, Python 3.12,
-   LibreOffice, Claude Code), then `/doctor` inside Claude Code.
-2. In the repo root: `claude`, then `/onboard` (reads every doc once and writes
-   `tracking/ONBOARDING-REPORT.md`), then `/clear`.
-3. `make tools-install && make test && make check-docs` (all should pass).
-4. `cp .env.example .env` (set local passwords) and `make up`.
-5. `/implement-task S00-T05` (scaffold apps/api; the plan is drafted in sprint-00).
-6. `/implement-task S00-T06` (scaffold apps/web).
-7. When the client sends the sample: copy it to `data/raw/b01-sample/` and run
+1. Install prerequisites in `START-HERE.md` §2 (PHP 8.4, Docker, Node 24, pnpm, Python 3.12,
+   LibreOffice, `mdbtools` on Linux/WSL) and run `make up`.
+2. Run `/implement-task S00-T05` to scaffold `apps/api` (Laravel 13 + Filament 5 + Boost).
+3. Run `/implement-task S00-T06` to scaffold `apps/web` (Next.js 16 + Tailwind v4 Huruf tokens).
+4. Once `b01-sample` arrives (`M-02`), place it in `data/raw/b01-sample/` and run
    `/implement-task S00-T08`.
 
 ## Open questions (client)
-- Q-01 Saudi CR and linked bank account (card payments), Q-02 file formats, Q-05 rights per
-  batch, Q-11 milestone approver. Full list: `docs/06-client/open-questions.md`.
+- `Q-09` (50–100 search evaluation queries), `Q-16` (exact Shamela DB version & PDF naming on
+  `b01-sample`), `Q-17` (preferred domain & public support bank accounts).
 
 ## Gotchas
-- PHP 8.4, not 8.3: Pest 5 and current Spatie packages refuse 8.3.
-- MinIO images are gone from Docker Hub; `compose.yaml` uses RustFS plus an aws-cli bucket job.
-- Read "PDF text" in `tools/huruf_tools/README.md` before touching `extract/pdf.py`.
-- Never commit anything under `data/`. Hooks block edits to `data/raw/`, `.env*` and migrations
-  already on `main`.
-- The Stop hook refuses to end a session with code changes but no tracking update. Bypass only
-  deliberately: `HURUF_SKIP_TRACKING_CHECK=1`.
-- `git push` and dependency changes always ask first (settings.json).
+- PHP 8.4 required (`apps/api`).
+- MinIO is retired; `compose.yaml` uses RustFS locally (`D-008`).
+- Never commit anything under `data/` or commercial pricing/receipts (`D-014`).
+- `.bok` extraction requires `mdbtools` (`mdb-tables`, `mdb-export`) in PATH (installed in CI).

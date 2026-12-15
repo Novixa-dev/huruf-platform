@@ -1,13 +1,14 @@
 # Huruf — Yemeni Digital Library (حروف — المكتبة الرقمية اليمنية)
 
 Novixa is building **Huruf** for Dr. Mohammed bin Salem bin Ali Jaber (Dar Al-Wifaq). It is an
-Arabic-first research library for Yemeni knowledge (books, manuscripts, documents, theses and
-research, periodicals), with:
-- Arabic full-text and semantic search
-- a professional reader
-- per-work access policies (free, registered, subscribers, purchase)
-- bank-transfer and card payments
-- AI research tools
+Arabic-first, **100% free-access** research library for Yemeni knowledge across **5 sections**
+(`documents`, `manuscripts`, `books`, `theses_research`, `periodicals`) and all Yemeni
+governorates, with:
+- Arabic full-text, compound, semantic, and P2 cross-lingual search
+- a customizable research reader with side-by-side comparison and deep-link citations
+- granular free-access and multi-format download policies (`PDF`, `DOCX`, `TXT`, `EPUB`)
+- library donations (+ opt-in donor wall) and optional Pro AI subscriptions (receipt + Sandbox/live card)
+- Al-Maktaba Al-Shamela (`.db`/`.bok`), PDF, and Word import tools + AI research tools
 
 All client material is **confidential**.
 

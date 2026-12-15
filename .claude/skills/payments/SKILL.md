@@ -29,23 +29,29 @@ Transitions happen only through Actions, and each is audited.
   - `pending_review` → `paid` | `rejected`
   - `paid` → `refunded`
 
-## Bank transfer
-1. The user uploads a receipt image (private disk) with the reference, date, amount, and bank
-   account.
-2. A `(bank_account_id, transfer_reference)` pair that already exists is flagged as a duplicate.
+## Scope (SOW v3.0 / ADR-0011)
+- Orders cover **library donations** (including optional `donor_wall_entries` opt-in) and **optional
+  Pro subscriptions** for cost-bearing features (such as expanded AI quotas).
+- There are **no** book purchases, rentals, or publisher royalty/payout ledgers.
+
+## Bank transfer / receipt upload (Day 1)
+1. The user uploads a receipt image/PDF (private disk) with the reference, date, amount, and bank
+   or remittance account.
+2. Both `(bank_account_id, transfer_reference)` and `file_sha256` are checked for duplicates.
 3. Finance staff confirm or reject with a reason. Confirming runs `ConfirmTransferPayment`, which
    in **one transaction**:
    - sets the payment to paid and the order to paid;
-   - grants the entitlement or activates the subscription;
-   - writes the ledger entries;
+   - publishes the opt-in donor wall entry or activates the Pro subscription;
+   - writes an audit log entry;
    - queues notifications.
 
-## Card (Moyasar)
-1. Create the payment server-side (or the hosted form with a publishable key).
-2. On the callback or webhook, **re-fetch the payment from the Moyasar API**. Verify that the status
-   is `paid` and that amount and currency equal the order's.
+## Card (Sandbox Mode + Moyasar adapter, P2)
+1. Behind `PaymentGateway`, `SandboxCardGateway` runs end-to-end in Sandbox Mode (`is_sandbox = true`
+   never publishes to the public donor wall) and `MoyasarGateway` activates via admin settings once
+   a merchant account exists (ADR-0008).
+2. On the callback or webhook, **re-fetch the payment from the gateway API**. Verify `status == paid`,
+   `amount_minor`, and `currency`.
 3. Process idempotently using `gateway_reference` (unique).
-4. Webhooks are verified by their secret token. Respond 2xx quickly; process on the queue.
 
 ## Ledger
 On each paid order item, write balanced entries: `gross_sales`, `gateway_fees` (if known),
