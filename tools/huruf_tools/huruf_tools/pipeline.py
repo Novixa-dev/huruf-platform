@@ -77,6 +77,8 @@ def clean_document(raw: RawDocument) -> RawDocument:
         format=raw.format,
         blocks=blocks,
         paged=raw.paged,
+        page_number_source=raw.page_number_source,
+        toc_hints=list(raw.toc_hints),
         metadata_hints=dict(raw.metadata_hints),
         warnings=list(raw.warnings),
     )
@@ -100,6 +102,9 @@ def extract_one(
         metadata["title"] = title
     if author := raw.metadata_hints.get("author"):
         metadata["contributors"] = [{"name": author, "role": "author"}]
+    for key in ("publisher", "year_hijri", "year_gregorian", "categories", "description"):
+        if val := raw.metadata_hints.get(key):
+            metadata[key] = val
 
     ratio = arabic_ratio(text)
     garbage = garbage_ratio(text)

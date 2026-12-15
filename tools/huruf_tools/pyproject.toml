@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "huruf-tools"
-version = "0.1.0"
-description = "Huruf import tooling: Arabic normalizer, corpus audit, extraction to HBIF JSON"
+version = "0.2.0"
+description = "Huruf import tooling: Arabic normalizer, corpus audit, Shamela/DOCX/TXT/PDF extraction to HBIF JSON"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Proprietary (Novixa / client project)" }

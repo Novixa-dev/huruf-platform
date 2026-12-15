@@ -17,6 +17,7 @@ from pathlib import Path
 
 from ..arabic import (
     arabic_ratio,
+    clean_display,
     fix_rtl_line,
     looks_reversed,
     repair_lam_alef_artifacts,
@@ -47,8 +48,19 @@ def import_pymupdf():
 
 
 def page_blocks(page) -> list[str]:
-    """Text blocks of one page (image blocks dropped), lines still separated by newlines."""
-    return [b[4] for b in page.get_text("blocks") if len(b) > 6 and b[6] == 0 and b[4].strip()]
+    """Text blocks of one page (image blocks dropped), lines still separated by newlines.
+
+    Presentation forms (U+FB50-U+FEFC) and non-breaking spaces emitted by legacy Arabic PDF
+    font maps (and MuPDF 1.29+) are normalized up front so RTL reordering and lam-alef repairs
+    see standard base Arabic letters.
+    """
+    cleaned: list[str] = []
+    for b in page.get_text("blocks"):
+        if len(b) > 6 and b[6] == 0 and b[4].strip():
+            text = clean_display(b[4]).replace("\u00a0", " ")
+            if text.strip():
+                cleaned.append(text)
+    return cleaned
 
 
 def _chars(blocks: list[str]) -> int:

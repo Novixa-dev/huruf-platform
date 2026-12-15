@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +20,18 @@ class PageBreak:
     """A page boundary. `printed_number` is the number of the page that ENDS here, when known."""
 
     printed_number: str | None = None
+    volume: int = 1
+    footnotes: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TocHint:
+    """Authoritative TOC entry supplied directly by a structured source (e.g. Shamela)."""
+
+    title: str
+    level: int
+    page_seq: int
+    volume: int = 1
 
 
 Block = Paragraph | PageBreak
@@ -28,13 +41,16 @@ Block = Paragraph | PageBreak
 class RawDocument:
     """What every extractor returns: ordered blocks plus metadata hints and warnings.
 
-    `paged` is True when the blocks come from physical pages (PDF), so every PageBreak is real.
+    `paged` is True when the blocks come from physical or database pages (PDF, Shamela), so every
+    PageBreak is real.
     """
 
     format: str
     blocks: list[Block] = field(default_factory=list)
     paged: bool = False
-    metadata_hints: dict[str, str] = field(default_factory=dict)
+    page_number_source: str | None = None
+    toc_hints: list[TocHint] = field(default_factory=list)
+    metadata_hints: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
 
     def paragraphs(self) -> list[Paragraph]:

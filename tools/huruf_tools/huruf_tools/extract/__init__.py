@@ -1,6 +1,7 @@
 """Extractors: one per source format, each returning a RawDocument.
 
-Only `docx`, `doc` (via LibreOffice), `txt` and `pdf` are supported in v0.1. HTML, EPUB, RTF
+Supported in v0.2: `shamela_sqlite` (Al-Maktaba Al-Shamela v4 SQLite), `shamela_bok` (Shamela v3
+Access `.bok` via `mdbtools`), `docx`, `doc` (via LibreOffice), `txt`, and `pdf`. HTML, EPUB, RTF
 and ODT are planned (HRF-050).
 """
 
@@ -15,6 +16,14 @@ from ..model import ExtractionError, RawDocument
 def extract_file(path: Path, *, fmt: str | None = None, encoding: str | None = None) -> RawDocument:
     """Extract one file. Raises ExtractionError with a short reason code on failure."""
     fmt = fmt or detect_format(path)
+    if fmt == "shamela_sqlite":
+        from .shamela import extract_shamela_sqlite
+
+        return extract_shamela_sqlite(path)
+    if fmt == "shamela_bok":
+        from .shamela import extract_shamela_bok
+
+        return extract_shamela_bok(path)
     if fmt == "docx":
         from .docx import extract_docx
 

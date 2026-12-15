@@ -16,7 +16,12 @@
         "filename": { "type": "string", "minLength": 1 },
         "sha256": { "$ref": "#/$defs/sha256" },
         "fingerprint": { "$ref": "#/$defs/sha256" },
-        "format": { "enum": ["docx", "doc", "txt", "pdf", "html", "epub", "rtf", "odt"] },
+        "format": {
+          "enum": [
+            "docx", "doc", "txt", "pdf", "shamela_sqlite", "shamela_bok",
+            "html", "epub", "rtf", "odt"
+          ]
+        },
         "tool": { "type": "string", "minLength": 1 },
         "normalizer_version": { "type": "integer", "minimum": 1 },
         "extracted_at": { "type": "string", "format": "date-time" },
@@ -118,7 +123,7 @@
         "empty_pages": { "type": "integer", "minimum": 0 },
         "chars": { "type": "integer", "minimum": 0 },
         "virtual_pages": { "type": "boolean" },
-        "page_number_source": { "enum": ["pdf", "markers", "breaks", "virtual"] },
+        "page_number_source": { "enum": ["shamela", "pdf", "markers", "breaks", "virtual"] },
         "heading_count": { "type": "integer", "minimum": 0 },
         "warnings": { "type": "array", "items": { "type": "string" } }
       }

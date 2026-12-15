@@ -19,7 +19,7 @@ from .model import ExtractionError
 from .pipeline import iter_input_files, utc_now
 from .structure import guess_marker_position, marker_stats
 
-TEXT_KINDS = {"docx", "doc", "txt", "pdf_text"}
+TEXT_KINDS = {"docx", "doc", "txt", "pdf_text", "shamela_sqlite", "shamela_bok"}
 BAD_KINDS = {"pdf_scanned", "image", "encrypted", "unknown", "empty", "probe_failed"}
 REPORT_JSON = "audit.json"
 REPORT_MD = "audit-report.md"
@@ -71,6 +71,26 @@ def _probe(path: Path, fmt: str) -> tuple[str | None, dict[str, Any]]:
         return raw.text(), {"kind": "txt", "encoding": encoding}
     if fmt == "pdf":
         return _probe_pdf(path)
+    if fmt == "shamela_sqlite":
+        from .extract.shamela import extract_shamela_sqlite
+
+        raw = extract_shamela_sqlite(path)
+        return raw.text(), {
+            "kind": "shamela_sqlite",
+            "has_title_hint": "title" in raw.metadata_hints,
+        }
+    if fmt == "shamela_bok":
+        from .extract.shamela import mdbtools_available
+
+        if not mdbtools_available():
+            return None, {"kind": "shamela_bok", "note": "requires mdbtools during extraction"}
+        from .extract.shamela import extract_shamela_bok
+
+        raw = extract_shamela_bok(path)
+        return raw.text(), {
+            "kind": "shamela_bok",
+            "has_title_hint": "title" in raw.metadata_hints,
+        }
     if fmt == "doc":
         return None, {"kind": "doc", "note": "converted with LibreOffice during extraction"}
     if fmt in METADATA:

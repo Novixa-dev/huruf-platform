@@ -23,6 +23,8 @@ FONT_CANDIDATES = [
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/TTF/DejaVuSans.ttf",
     "/Library/Fonts/Arial Unicode.ttf",
+    "C:/Windows/Fonts/DejaVuSans.ttf",
+    "C:/Windows/Fonts/trado.ttf",
     "C:/Windows/Fonts/arial.ttf",
 ]
 

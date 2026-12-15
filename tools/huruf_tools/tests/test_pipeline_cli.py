@@ -121,7 +121,7 @@ def test_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as info:
         main(["--version"])
     assert info.value.code == 0
-    assert "huruf_tools 0.1.0 (normalizer v1)" in capsys.readouterr().out
+    assert f"huruf_tools {__import__('huruf_tools').__version__} (normalizer v1)" in capsys.readouterr().out
 
 
 def test_cli_extract_validate_and_audit(

@@ -6,12 +6,13 @@ docs/02-architecture/import-pipeline.md §3. Laravel ingests only valid HBIF.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any
 
 from jsonschema import Draft202012Validator
 
 from .schemas import load_hbif_schema
-from .structure import Structure
+from .structure import Page, Structure
 
 HBIF_VERSION = "1.0"
 MAX_MESSAGE_CHARS = 80
@@ -42,11 +43,24 @@ def empty_metadata() -> dict[str, Any]:
 def build_document(
     *, source: dict[str, Any], metadata: dict[str, Any], structure: Structure, quality: dict[str, Any]
 ) -> dict[str, Any]:
-    """Assemble an HBIF document for a single-volume work."""
-    pages = [
-        {"seq": p.seq, "printed_number": p.printed_number, "text": p.text, "footnotes": None}
-        for p in structure.pages
-    ]
+    """Assemble an HBIF document across one or more volumes."""
+    by_volume: dict[int, list[Page]] = defaultdict(list)
+    for page in structure.pages:
+        by_volume[page.volume].append(page)
+
+    volumes = []
+    for number in sorted(by_volume):
+        pages = [
+            {
+                "seq": p.seq,
+                "printed_number": p.printed_number,
+                "text": p.text,
+                "footnotes": list(p.footnotes) if p.footnotes else None,
+            }
+            for p in by_volume[number]
+        ]
+        volumes.append({"number": number, "title": None, "pages": pages})
+
     toc = [
         {"title": t.title, "level": t.level, "volume": t.volume, "page_seq": t.page_seq}
         for t in structure.toc
@@ -55,7 +69,7 @@ def build_document(
         "hbif_version": HBIF_VERSION,
         "source": source,
         "metadata": metadata,
-        "volumes": [{"number": 1, "title": None, "pages": pages}],
+        "volumes": volumes,
         "toc": toc,
         "quality": quality,
     }

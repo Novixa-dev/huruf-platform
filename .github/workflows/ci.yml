@@ -38,7 +38,7 @@ jobs:
           cache-dependency-path: tools/huruf_tools/pyproject.toml
       - name: Install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core mdbtools
           python -m pip install -e "tools/huruf_tools[dev]"
       - name: Lint
         run: |

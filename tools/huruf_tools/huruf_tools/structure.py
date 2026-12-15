@@ -2,25 +2,26 @@
 
 Spec: docs/02-architecture/import-pipeline.md §2, stage 5. Page boundaries, in order of
 preference:
-1. physical pages (PDF, `RawDocument.paged`);
+1. physical or database pages (Shamela, PDF: `RawDocument.paged`);
 2. page markers, when a document has at least two: «[ص: 12]» (inline or on its own line),
    «(ص 12)» and «-- 12 --» (on their own line only, so citations are not mistaken for pages);
 3. explicit page breaks, when they are dense enough to be real pages;
 4. virtual pages of about `target_page_chars` characters, cut at paragraph boundaries.
 
-Headings come from Word styles (Heading N / «عنوان N»), keyword lines (الباب، الفصل، المبحث،
-المطلب، المقدمة، الخاتمة، تمهيد، القسم، الجزء) and, when the document has no heading styles,
-short bold lines.
+Headings come from authoritative TOC tables (Shamela `toc_hints`), Word styles
+(Heading N / «عنوان N»), keyword lines (الباب، الفصل، المبحث، المطلب، المقدمة، الخاتمة، تمهيد،
+القسم، الجزء) and, when the document has no heading styles, short bold lines.
 """
 
 from __future__ import annotations
 
 import itertools
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 from .arabic import search_key
-from .model import PageBreak, Paragraph, RawDocument
+from .model import PageBreak, Paragraph, RawDocument, TocHint
 
 MARKER_POSITIONS = ("end", "start")
 DEFAULT_TARGET_PAGE_CHARS = 1800
@@ -63,6 +64,8 @@ class Page:
     seq: int
     printed_number: str | None
     paragraphs: list[Paragraph] = field(default_factory=list)
+    volume: int = 1
+    footnotes: list[str] | None = None
 
     @property
     def text(self) -> str:
@@ -81,7 +84,7 @@ class TocEntry:
 class Structure:
     pages: list[Page]
     toc: list[TocEntry]
-    page_number_source: str  # "pdf" | "markers" | "breaks" | "virtual"
+    page_number_source: str  # "shamela" | "pdf" | "markers" | "breaks" | "virtual"
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -148,11 +151,7 @@ def _marker_spans(text: str) -> list[tuple[int, int]]:
 
 
 def guess_marker_position(text: str) -> str:
-    """Guess whether page markers close their page ("end") or open it ("start").
-
-    "end": a page of text comes before the first marker and little after the last one.
-    "start": the reverse. Otherwise "unknown" (check a few pages by hand).
-    """
+    """Guess whether page markers close their page ("end") or open it ("start")."""
     spans = _marker_spans(text)
     if len(spans) < 2:
         return "unknown"
@@ -250,7 +249,7 @@ def _virtual_pages(blocks: list[Paragraph | PageBreak], target: int) -> list[lis
         current, size = [], 0
 
     for block in blocks:
-        if isinstance(block, PageBreak):  # explicit breaks are kept as forced boundaries
+        if isinstance(block, PageBreak):
             close()
             continue
         for piece in _split_long(block, target):
@@ -264,21 +263,23 @@ def _virtual_pages(blocks: list[Paragraph | PageBreak], target: int) -> list[lis
     return pages
 
 
-def _physical_pages(blocks: list[Paragraph | PageBreak]) -> tuple[list[list[Paragraph]], list[str | None]]:
-    groups: list[list[Paragraph]] = []
-    numbers: list[str | None] = []
+def _physical_pages(
+    blocks: list[Paragraph | PageBreak],
+) -> list[tuple[list[Paragraph], str | None, int, list[str] | None]]:
+    out: list[tuple[list[Paragraph], str | None, int, list[str] | None]] = []
     current: list[Paragraph] = []
+    last_volume = 1
     for block in blocks:
         if isinstance(block, PageBreak):
-            groups.append(current)
-            numbers.append(block.printed_number)
+            last_volume = max(1, block.volume)
+            notes = list(block.footnotes) if block.footnotes else None
+            out.append((current, block.printed_number, last_volume, notes))
             current = []
         else:
             current.append(block)
     if current:
-        groups.append(current)
-        numbers.append(None)
-    return groups, numbers
+        out.append((current, None, last_volume, None))
+    return out
 
 
 # --- headings ------------------------------------------------------------------------------
@@ -332,8 +333,25 @@ def detect_toc(pages: list[Page]) -> list[TocEntry]:
             if not level:
                 continue
             title = _clean_title(p.text)
-            if title and not (entries and entries[-1].title == title and entries[-1].page_seq == page.seq):
-                entries.append(TocEntry(title=title, level=level, page_seq=page.seq))
+            if title and not (
+                entries
+                and entries[-1].title == title
+                and entries[-1].page_seq == page.seq
+                and entries[-1].volume == page.volume
+            ):
+                entries.append(TocEntry(title=title, level=level, page_seq=page.seq, volume=page.volume))
+    return entries
+
+
+def _toc_from_hints(hints: list[TocHint], pages: list[Page]) -> list[TocEntry]:
+    valid_targets = {(p.volume, p.seq) for p in pages}
+    entries: list[TocEntry] = []
+    for hint in hints:
+        title = _clean_title(hint.title)
+        if not title or (hint.volume, hint.page_seq) not in valid_targets:
+            continue
+        level = min(max(int(hint.level), 1), 6)
+        entries.append(TocEntry(title=title, level=level, page_seq=hint.page_seq, volume=hint.volume))
     return entries
 
 
@@ -346,40 +364,53 @@ def build_structure(
     marker_position: str = "end",
     target_page_chars: int = DEFAULT_TARGET_PAGE_CHARS,
 ) -> Structure:
-    """Split a RawDocument into pages and detect its table of contents."""
+    """Split a RawDocument into pages and detect (or preserve) its table of contents."""
     if marker_position not in MARKER_POSITIONS:
         raise ValueError(f"marker_position must be one of {MARKER_POSITIONS}")
     if target_page_chars < MIN_TARGET_PAGE_CHARS:
         raise ValueError(f"target_page_chars must be at least {MIN_TARGET_PAGE_CHARS}")
 
     warnings: list[str] = []
-    numbers: list[str | None]
     if raw.paged:
-        groups, numbers = _physical_pages(raw.blocks)
-        source = "pdf"
-    else:
-        items: list[Paragraph | PageBreak | _Marker] = []
-        for block in raw.blocks:
-            items.extend([block] if isinstance(block, PageBreak) else _split_markers(block))
-        markers = sum(isinstance(i, _Marker) for i in items)
-        if markers >= 2:
-            groups, numbers = _marker_pages(
-                [i for i in items if not isinstance(i, PageBreak)], marker_position
+        physical = _physical_pages(raw.blocks) or [([], None, 1, None)]
+        seq_per_vol: Counter[int] = Counter()
+        pages: list[Page] = []
+        for group, printed, vol, notes in physical:
+            seq_per_vol[vol] += 1
+            pages.append(
+                Page(
+                    seq=seq_per_vol[vol],
+                    printed_number=printed,
+                    paragraphs=group,
+                    volume=vol,
+                    footnotes=notes,
+                )
             )
-            source = "markers"
-            if _discontinuities(numbers) > max(1, len(numbers) // 10):
-                warnings.append("page_numbers_not_continuous")
+        source = raw.page_number_source or "pdf"
+        toc = _toc_from_hints(raw.toc_hints, pages) if raw.toc_hints else detect_toc(pages)
+        return Structure(pages=pages, toc=toc, page_number_source=source, warnings=warnings)
+
+    numbers: list[str | None]
+    items: list[Paragraph | PageBreak | _Marker] = []
+    for block in raw.blocks:
+        items.extend([block] if isinstance(block, PageBreak) else _split_markers(block))
+    markers = sum(isinstance(i, _Marker) for i in items)
+    if markers >= 2:
+        groups, numbers = _marker_pages([i for i in items if not isinstance(i, PageBreak)], marker_position)
+        source = "markers"
+        if _discontinuities(numbers) > max(1, len(numbers) // 10):
+            warnings.append("page_numbers_not_continuous")
+    else:
+        if markers == 1:
+            warnings.append("single_page_marker_ignored")
+        flow = [i for i in items if not isinstance(i, _Marker)]
+        by_breaks = _split_at_breaks(flow)
+        total = sum(len(p.text) for g in by_breaks for p in g)
+        if len(by_breaks) >= 2 and total / len(by_breaks) <= 3 * target_page_chars:
+            groups, source = by_breaks, "breaks"
         else:
-            if markers == 1:
-                warnings.append("single_page_marker_ignored")
-            flow = [i for i in items if not isinstance(i, _Marker)]
-            by_breaks = _split_at_breaks(flow)
-            total = sum(len(p.text) for g in by_breaks for p in g)
-            if len(by_breaks) >= 2 and total / len(by_breaks) <= 3 * target_page_chars:
-                groups, source = by_breaks, "breaks"
-            else:
-                groups, source = _virtual_pages(flow, target_page_chars), "virtual"
-            numbers = [None] * len(groups)
+            groups, source = _virtual_pages(flow, target_page_chars), "virtual"
+        numbers = [None] * len(groups)
 
     if not groups:
         groups, numbers = [[]], [None]

@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import hashlib
+import re
+import sqlite3
 import zipfile
 from pathlib import Path
 
 # Formats huruf_tools can extract today; the others are reported by the audit.
-EXTRACTABLE = frozenset({"docx", "doc", "txt", "pdf"})
+EXTRACTABLE = frozenset({"docx", "doc", "txt", "pdf", "shamela_sqlite", "shamela_bok"})
 PLANNED = frozenset({"html", "epub", "rtf", "odt"})  # HRF-050
-METADATA = frozenset({"xlsx", "xls", "csv"})
+METADATA = frozenset({"xlsx", "xls", "csv", "shamela_master"})
 IMAGES = frozenset({"image"})
 
 _OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_SQLITE_MAGIC = b"SQLite format 3\x00"
+_JET_SIGNATURES = (b"Standard Jet DB", b"Standard ACE DB")
+_SHAMELA_BOOK_TABLE = re.compile(r"^b\d+$", re.IGNORECASE)
 
 
 def sha256_file(path: Path) -> str:
@@ -42,6 +47,25 @@ def _zip_kind(path: Path) -> str:
     return "zip"
 
 
+def _sqlite_kind(path: Path) -> str:
+    """Classify a SQLite database as Shamela v4 book DB, Shamela master catalog DB, or sqlite."""
+    try:
+        uri = f"file:{path.resolve().as_posix()}?mode=ro"
+        with sqlite3.connect(uri, uri=True) as conn:
+            rows = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        tables = {str(r[0]).lower() for r in rows if r and r[0]}
+    except (sqlite3.Error, OSError):
+        return "unknown"
+    has_pages = bool(tables & {"page", "pages"} or any(_SHAMELA_BOOK_TABLE.match(t) for t in tables))
+    if has_pages:
+        return "shamela_sqlite"
+    if tables & {"book", "books", "main"} and tables & {"author", "authors", "category", "categories", "cat"}:
+        return "shamela_master"
+    if path.name.lower() in {"master.db", "main.db"} and tables:
+        return "shamela_master"
+    return "sqlite"
+
+
 def _looks_like_text(head: bytes) -> bool:
     if head.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")):
         return True
@@ -52,14 +76,18 @@ def _looks_like_text(head: bytes) -> bool:
 
 
 def detect_format(path: Path) -> str:
-    """Return one of: docx, doc, xlsx, xls, epub, odt, zip, pdf, rtf, html, txt, csv, image,
-    empty, unknown."""
+    """Return one of: docx, doc, xlsx, xls, epub, odt, zip, pdf, shamela_sqlite, shamela_master,
+    shamela_bok, sqlite, rtf, html, txt, csv, image, empty, unknown."""
     with path.open("rb") as fh:
         head = fh.read(8192)
     if not head:
         return "empty"
     if head.startswith(b"%PDF"):
         return "pdf"
+    if head.startswith(_SQLITE_MAGIC):
+        return _sqlite_kind(path)
+    if len(head) >= 20 and head[4:19] in _JET_SIGNATURES:
+        return "shamela_bok"
     if head.startswith(b"PK\x03\x04"):
         return _zip_kind(path)
     if head.startswith(_OLE):
