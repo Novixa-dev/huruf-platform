@@ -1,0 +1,223 @@
+# Huruf staging stack for huruf-platform.novixa.dev on the shared Novixa VPS.
+# Lives at /opt/huruf-platform/docker-compose.yml (synced by .github/workflows/deploy.yml).
+# Guide: docs/02-architecture/infrastructure-and-operations.md §5.
+#
+# Isolation from mailcow and the other sites on the server:
+# - no published ports: mailcow's nginx (80/443, Cloudflare in front) reaches `web` and `api`
+#   over huruf-platform-edge, a network shared with nothing else;
+# - its own PostgreSQL, Redis and Meilisearch, on a network with no way in or out;
+# - every container, volume, network and image is named huruf-platform*;
+# - hard memory, CPU and process limits (about 4.8 GB at most), and if the server itself runs
+#   out of memory, the kernel stops Huruf before mail or the other sites.
+#
+# Secrets live only in /opt/huruf-platform/.env, created on the first deploy from .env.example.
+# Never regenerate it: the database volume depends on its password.
+name: huruf-platform
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 512
+  oom_score_adj: 500
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+# One image, four roles: api, horizon, scheduler and the one-off migrate.
+x-laravel: &laravel
+  <<: *service
+  image: huruf-platform-api:${APP_TAG:?set by the deploy script}
+  cap_drop: [ALL]
+  # The image's default (SIGQUIT) is ignored by its supervisor, so every stop waited for a kill.
+  stop_signal: SIGTERM
+  env_file: .env
+  environment: &laravel-env
+    APP_ENV: staging
+    APP_DEBUG: "false"
+    APP_URL: https://huruf-platform.novixa.dev
+    FRONTEND_URL: https://huruf-platform.novixa.dev
+    WEB_INTERNAL_URL: http://web:3000
+    # SESSION_DOMAIN stays unset: the cookie must not reach the other *.novixa.dev sites.
+    SANCTUM_STATEFUL_DOMAINS: huruf-platform.novixa.dev
+    SESSION_SECURE_COOKIE: "true"
+    LOG_CHANNEL: stderr
+    SHOW_WELCOME_MESSAGE: "false"
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    REDIS_HOST: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    QUEUE_CONNECTION: redis
+    SCOUT_DRIVER: meilisearch
+    MEILISEARCH_HOST: http://meilisearch:7700
+  volumes:
+    - app_storage:/var/www/html/storage/app
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    meilisearch: { condition: service_healthy }
+
+services:
+  # Public site and reader (Next.js standalone). Gets no database or storage secrets.
+  web:
+    <<: *service
+    image: huruf-platform-web:${APP_TAG:?set by the deploy script}
+    container_name: huruf-platform-web
+    init: true
+    cap_drop: [ALL]
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      API_INTERNAL_URL: http://api:8080
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?set REVALIDATE_SECRET in .env}
+    networks: [edge, app]
+    mem_limit: 768m
+    cpus: 1
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+  # API, /admin and /portal (nginx + PHP-FPM on 8080).
+  # No `init: true` here: the image's own supervisor must be process 1.
+  api:
+    <<: *laravel
+    container_name: huruf-platform-api
+    environment:
+      <<: *laravel-env
+      PHP_FPM_PM_MAX_CHILDREN: "8" # what fits in mem_limit
+    networks: [edge, app, data]
+    mem_limit: 768m
+    cpus: 1
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/api/v1/health') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+  # Queue workers: import, indexing, AI, notifications, exports.
+  horizon:
+    <<: *laravel
+    container_name: huruf-platform-horizon
+    command: ["php", "artisan", "horizon"]
+    init: true
+    stop_grace_period: 90s # let the running job finish
+    networks: [app, data]
+    mem_limit: 1g
+    cpus: 1
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 60s
+      timeout: 20s
+      start_period: 60s
+      retries: 3
+
+  scheduler:
+    <<: *laravel
+    container_name: huruf-platform-scheduler
+    command: ["php", "artisan", "schedule:work"]
+    init: true
+    networks: [app, data]
+    mem_limit: 256m
+    cpus: 0.25
+    healthcheck:
+      # Replaces the image's own check, which probes a web server this container does not run.
+      test: ["CMD", "pgrep", "-f", "artisan schedule:work"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+  # One-off, run by the deploy script before the new version starts.
+  migrate:
+    <<: *laravel
+    profiles: ["tools"]
+    restart: "no"
+    init: true
+    command: ["php", "artisan", "migrate", "--force"]
+    networks: [app, data]
+    mem_limit: 512m
+
+  db:
+    <<: *service
+    image: postgres:18.7-alpine
+    container_name: huruf-platform-db
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?set DB_DATABASE in .env}
+      POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql]
+    networks: [data]
+    mem_limit: 768m
+    cpus: 1
+    shm_size: 128m
+    stop_grace_period: 60s
+    healthcheck:
+      # Over TCP: during first-time setup the server only listens on its local socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
+
+  # Queues, sessions and cache. noeviction: a full cache must never drop queued jobs.
+  redis:
+    <<: *service
+    image: redis:8.8.4-alpine
+    container_name: huruf-platform-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "160mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    networks: [data]
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  meilisearch:
+    <<: *service
+    image: getmeili/meilisearch:v1.57.0
+    container_name: huruf-platform-meilisearch
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILISEARCH_KEY:?set MEILISEARCH_KEY in .env (16+ bytes)}
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_MAX_INDEXING_MEMORY: 512Mb
+      MEILI_MAX_INDEXING_THREADS: "1"
+    volumes: [meilidata:/meili_data]
+    networks: [data]
+    mem_limit: 1g
+    cpus: 1
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:7700/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
+
+volumes:
+  pgdata:
+  redisdata:
+  meilidata:
+  app_storage:
+
+networks:
+  # Shared only with mailcow's nginx; created by the deploy script.
+  edge:
+    external: true
+    name: huruf-platform-edge
+  # Between the application containers, with outbound access (R2, SMTP, AI providers).
+  app:
+    name: huruf-platform-app
+  # Datastores: no internet access, and unreachable from the edge.
+  data:
+    name: huruf-platform-data
+    internal: true

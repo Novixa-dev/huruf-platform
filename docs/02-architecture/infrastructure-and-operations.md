@@ -31,7 +31,7 @@ Covers NFR-AVAIL-01, NFR-COST-01, NFR-OBS-01, and FR-EDT-07 (`NVX-HRF-2026-SOW-0
 | `ci.yml` | Push & PR | `guard` (no client data or `.env` tracked, bash hooks parse) · `tools` (`ruff`, `pytest` with `fonts-dejavu-core` & `mdbtools`) · `docs` (`scripts/check_docs.py`) · `api` (S00-T05) · `web` (S00-T06) |
 | `e2e.yml` | `main` & nightly (from S03) | Compose stack, seed 5 sections & governorates, Playwright J1–J8 (+J9–J12 in P2) with `axe` |
 | `apps-release.yml` | App release tag (S10) | Builds signed Windows & macOS `Tauri` installers and Android `Capacitor` `.apk`/`.aab` + iOS archive |
-| `deploy.yml` | Tag `v*` | Pre-deploy backup, image build & push to GHCR, SSH deploy, `migrate --force`, `search:configure`, `/health` check, automatic rollback on failure |
+| `deploy.yml` | After CI passes on a push to `main`, or by hand (staging, §5) | Image build, streamed to the server over SSH, pre-deploy database dump, `migrate --force`, health checks, automatic rollback on failure |
 
 ## 3. Admin-configurable backups (`FR-EDT-07`, `D-006`)
 - Powered by `spatie/laravel-backup` and controlled from Filament Settings:
@@ -50,3 +50,38 @@ Covers NFR-AVAIL-01, NFR-COST-01, NFR-OBS-01, and FR-EDT-07 (`NVX-HRF-2026-SOW-0
   ceiling is reached.
 - **Warranty & maintenance (`NVX-HRF-2026-AGR-01` Art. 12):** 6 months bug-fix warranty and 3 months
   complimentary hosting/maintenance operations from launch.
+
+## 5. Staging on the shared Novixa VPS
+Staging runs at `https://huruf-platform.novixa.dev`, on the server that also hosts mailcow and the
+other Novixa sites (`D-027`). The topology in §1 stays the plan for the client's own production VPS.
+
+| File | Role |
+|---|---|
+| [deploy/docker-compose.yml](../../deploy/docker-compose.yml) | The stack, and how it is isolated from the other projects |
+| [deploy/.env.example](../../deploy/.env.example) | Template for the server's `.env`; secrets are generated on the first deploy |
+| [deploy/nginx/huruf-platform.mailcow.conf](../../deploy/nginx/huruf-platform.mailcow.conf) | Site block for mailcow's nginx, which owns ports 80 and 443 (no `caddy` here) |
+| [deploy/scripts/remote-deploy.sh](../../deploy/scripts/remote-deploy.sh) | Server side of a release: checks, backup, migrations, start, rollback |
+| [.github/workflows/deploy.yml](../../.github/workflows/deploy.yml) | Builds the images and runs the script |
+
+- **One host.** `/api/v1`, `/sanctum`, `/admin`, `/portal`, `/horizon`, and the Laravel assets go to
+  `api`; everything else goes to `web`. The `*.novixa.dev` certificate does not cover
+  `api.huruf-platform.novixa.dev`, so staging does not use the `api.` subdomain.
+- **Images.**
+  - `apps/api/Dockerfile`: `serversideup/php` (nginx + PHP-FPM on `8080`, user `www-data`). The same
+    image runs `horizon`, `scheduler`, and the migrations. Python, `huruf_tools`, LibreOffice, and
+    `mdbtools` (§1) join it with the import task (S02); until then they would only add weight.
+  - `apps/web/Dockerfile`: Next.js standalone on port `3000`, user `node`.
+  - CI builds both on every push. Each has a `.dockerignore` that leaves out every `.env` file.
+- **Who can sign in.** Nobody yet: `/admin` and `/horizon` stay closed outside `local` until staff
+  roles and 2FA ship (S01-T05).
+- **First deploy.**
+  1. Add the repository secrets `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY`.
+  2. Merge to `main`: the workflow runs once CI passes (or run it by hand). It stops before changing
+     anything if the server has less than 5 GB of memory or 15 GB of disk free.
+  3. Fill in storage and mail in `/opt/huruf-platform/.env`, then run the workflow again.
+- **Rollback.** A failed release returns to the previous version by itself. To go back later, run the
+  workflow with `tag` set to an earlier `sha-…`. Migrations are not reverted, so they must stay
+  compatible with the previous version; database dumps are in `/opt/huruf-platform/backups`.
+- **Removing staging.** Take `huruf-platform-edge` out of mailcow's `docker-compose.override.yml`
+  *before* deleting that network; otherwise mailcow's nginx fails to start the next time it is
+  recreated.

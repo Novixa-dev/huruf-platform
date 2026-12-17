@@ -10,7 +10,7 @@
 
 ## Entry criteria
 - Pilot 300 works ingested (`S02-T09`); evaluation queries ready (`M-12` or drafted from pilot).
-- Preferred domain or `huruf-staging.novixa.dev` subdomain configured (`M-09`).
+- Preferred domain or `huruf-platform.novixa.dev` subdomain configured (`M-09`, `D-027`).
 
 ## Exit criteria
 - `search:eval` meets launch targets on the pilot corpus (`recall@10 >= 0.85`, spelling/definite-article variants `>= 0.95`).
