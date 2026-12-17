@@ -19,9 +19,10 @@ make down
 ## apps/api (after S00-T05)
 ```bash
 cd apps/api
+composer install               # PHP 8.4 with intl, pdo_pgsql, redis, pcntl, gd, zip
 cp .env.example .env && php artisan key:generate
-composer install
 php artisan migrate --seed
+docker compose exec postgres createdb -U huruf huruf_test   # once, for the tests
 php artisan search:configure   # after S03
 php artisan horizon            # queues (or: php artisan queue:work)
 php artisan serve --host=api.huruf.test --port=8000   # or Herd / Valet

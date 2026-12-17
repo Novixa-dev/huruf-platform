@@ -6,7 +6,8 @@ Aligned with Final Scope v3.0 (`NVX-HRF-2026-SOW-03`).
 - **Format:** JSON over HTTPS; `snake_case` keys.
 - **Pagination:** `?page=&per_page=` (max 50) returning `{ data, meta: { current_page, per_page, total, last_page }, links }`.
 - **Errors:** `application/problem+json`:
-  `{ "type": "https://huruf.app/problems/<code>", "title": "...", "status": 403, "detail": "...", "code": "access.login_required", "preview": {...}, "errors": {...} }`, localized in Arabic when `Accept-Language: ar`.
+  `{ "type": "https://huruf.app/problems/<code>", "title": "...", "status": 403, "detail": "...", "code": "access.login_required", "preview": {...}, "errors": {...} }`, in Arabic by default.
+  Errors that belong to no domain use `http.<name>` codes: `bad_request`, `unauthenticated`, `forbidden`, `not_found`, `method_not_allowed`, `session_expired`, `validation_failed`, `too_many_requests`, `unavailable`, `server_error`.
 - **Auth:** Sanctum SPA cookies (`GET /sanctum/csrf-cookie`, then mutations with `X-XSRF-TOKEN`) across `huruf.<tld>` and `api.huruf.<tld>`. Staff use Filament sessions with mandatory 2FA.
 - **Caching:** public `GET` endpoints emit `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` + `ETag`. User-scoped or restricted responses emit `private, no-store`.
 - **Rate limits:** `search` 60/min/IP · `auth` 10/min · `ai` per `FeatureGate` quota · `uploads` 10/hour · `reader_pages` 300/hour anomaly guard.
@@ -125,4 +126,4 @@ Aligned with Final Scope v3.0 (`NVX-HRF-2026-SOW-03`).
 
 ## Internal & health
 - `POST {web}/api/revalidate` `{tags: [...], secret}` — signed ISR cache invalidation
-- `GET /health` — DB, Redis, and Meilisearch readiness
+- `GET /health` — DB, Redis, and Meilisearch readiness: `{status: ok|unavailable, checks: {database, redis, meilisearch: ok|failed}}`, `200` or `503`, never cached

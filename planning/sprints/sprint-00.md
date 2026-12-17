@@ -34,7 +34,7 @@ Task states: `[ ]` todo · `[~]` in progress · `[x]` done (evidence on the Resu
 - [x] **S00-T04** Local services, Makefile, `.gitattributes`, and CI (HRF-003) · 3 h
   - AC: `compose.yaml` (postgres, redis, meilisearch, mailpit, rustfs + bucket init) bound to `127.0.0.1`; `.env.example`; `.gitattributes` preserving LF on Windows/Linux; Makefile targets; CI jobs (`guard`, `tools`, `docs`).
   - Result: `compose.yaml`, `Makefile`, `.gitattributes`, and `.github/workflows/ci.yml` verified.
-- [ ] **S00-T05** Scaffold `apps/api`: Laravel 13, Filament 5, Pest, Larastan, Pint, Sanctum, Scout, Horizon, Boost (HRF-004) · 6 h · needs PHP 8.4 and Docker running
+- [~] **S00-T05** Scaffold `apps/api`: Laravel 13, Filament 5, Pest, Larastan, Pint, Sanctum, Scout, Horizon, Boost (HRF-004) · 6 h · needs PHP 8.4 and Docker running
   - AC: `php artisan test` passes, including `GET /api/v1/health` (DB, Redis, Meilisearch); `./vendor/bin/pint --test` and `./vendor/bin/phpstan analyse` clean; `/admin` login renders in Arabic RTL; Boost MCP configured; CI `api` job green.
   - Plan (draft; confirm in plan mode):
     1. `make up`, then `composer create-project laravel/laravel:^13.11 apps/api`.
@@ -45,15 +45,15 @@ Task states: `[ ]` todo · `[~]` in progress · `[x]` done (evidence on the Resu
     6. Domain folders per `.claude/rules/backend-laravel.md`; `application/problem+json` exception rendering; `GET /api/v1/health`.
     7. Root `.mcp.json`: register `laravel-boost`; keep `apps/api/CLAUDE.md`.
     8. CI job `api`: PHP 8.4, Postgres service, `pint --test`, `phpstan`, `pest`.
-  - Result:
-- [ ] **S00-T06** Scaffold `apps/web`: Next.js 16, TypeScript, Tailwind v4, shadcn/ui, next-intl, Vitest, Playwright (HRF-005) · 5 h
+  - Result: scaffold in place. Pest 16 passed on PHP 8.4.28 (health, problem+json, RTL admin login, proxy, Horizon), Pint and PHPStan level 6 clean, `composer audit` clean. Ran in `staging` mode: migrations up and down, Horizon supervisor running, `/api/v1/health` 200, and 503 when Meilisearch stops. Local run used PostgreSQL 16; CI uses 18. Docker image built and released with `deploy/scripts/remote-deploy.sh` against real PostgreSQL 18, Redis, Meilisearch and nginx: all containers healthy, `/`, `/api/v1/health`, `/admin/login` 200 through nginx, second release took a database dump first. Pending: CI `api` job green on GitHub.
+- [~] **S00-T06** Scaffold `apps/web`: Next.js 16, TypeScript, Tailwind v4, shadcn/ui, next-intl, Vitest, Playwright (HRF-005) · 5 h
   - AC: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` pass; Playwright smoke test with `axe` passes on home page; `<html lang="ar" dir="rtl">` with strings from `messages/ar.json` and official Huruf green CSS tokens; Next DevTools MCP connects; CI `web` job green.
   - Plan (draft; confirm in plan mode):
     1. `pnpm create next-app@16.4 apps/web --ts --tailwind --eslint --app --src-dir --import-alias "@/*" --use-pnpm`; keep generated `AGENTS.md`.
     2. `next-intl` (`ar` default without prefix); `next/font` (`IBM Plex Sans Arabic`, `Amiri`); logical Tailwind classes only.
     3. `pnpm dlx shadcn@4.23 init`; `DirectionProvider` RTL; apply Huruf brand tokens (`#668766` / `#3D5A3E`, `#B0CE80`).
     4. Vitest + Playwright + `@axe-core/playwright`; CI job `web`.
-  - Result:
+  - Result: scaffold in place (Next.js 16.5). ESLint, Prettier, `tsc`, Vitest (2) and `next build` pass; Playwright with `axe` 4 passed at 390 px and 1280 px, including an Arabic 404. Docker image runs as `node` with all capabilities dropped. Pending: CI `web` job green on GitHub; Next DevTools MCP connection not checked.
 - [x] **S00-T07** Record scope-review answers (`MOM-01` & `SOW-03`) and update open questions & materials checklist (HRF-006) · 2 h
   - AC: answers to Q-01…Q-15 recorded in `docs/06-client/open-questions.md` and `tracking/DECISIONS.md` (D-015…D-026); follow-up items Q-16 (exact Shamela DB schema) and Q-17 (preferred domain & support accounts) tracked alongside M-01…M-15.
   - Result: completed from `NVX-HRF-2026-MOM-01`, `NVX-HRF-2026-SOW-03`, and `2026-12-01` logo delivery (commits `16034cd`, `1fbc63d`).
