@@ -57,4 +57,72 @@ jobs:
           python-version: "3.12"
       - run: python scripts/check_docs.py
 
-  # The api and web jobs are added in S00-T05 and S00-T06 (plans in planning/sprints/sprint-00.md).
+  api:
+    name: API (Laravel)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_DB: huruf_test
+          POSTGRES_USER: huruf
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U huruf -d huruf_test" --health-interval 5s --health-retries 20
+    env:
+      DB_USERNAME: huruf
+      DB_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: bcmath, exif, gd, intl, pcntl, pdo_pgsql, redis, zip
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - run: composer audit
+      - name: Prepare
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan filament:upgrade
+      - run: ./vendor/bin/pint --test
+      - run: ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - run: php artisan test
+
+  web:
+    name: Web (Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+
+  # Proves both images build. Nothing is pushed; deploy.yml builds its own.
+  images:
+    name: Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t huruf-platform-api:ci apps/api
+      - run: docker build -t huruf-platform-web:ci --build-arg NEXT_PUBLIC_SITE_URL=https://example.test --build-arg NEXT_PUBLIC_API_URL=https://example.test apps/web

@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens: docs/03-design/design-system.md §3. */
+@theme static {
+  --color-ink: #1b2420;
+  --color-muted: #536159;
+  --color-brand: #668766;
+  --color-accent: #3d5a3e;
+  --color-leaf: #b0ce80;
+  --color-sky: #9cd9eb;
+  --color-sky-ink: #1e5670;
+  --color-sand: #facc94;
+  --color-sand-ink: #6e4815;
+  --color-surface: #ffffff;
+  --color-paper: #f6f5ee;
+  --color-line: #dce0d7;
+  --color-success: #2a7247;
+  --color-warning: #a86208;
+  --color-danger: #b3261e;
+
+  --color-documents: #27577d;
+  --color-documents-soft: #eaf3fa;
+  --color-manuscripts: #8c3e19;
+  --color-manuscripts-soft: #fdf0e9;
+  --color-books: #2f6620;
+  --color-books-soft: #eef7ea;
+  --color-theses: #543778;
+  --color-theses-soft: #f3eef9;
+  --color-periodicals: #23634f;
+  --color-periodicals-soft: #e8f5f0;
+
+  --radius-control: 8px;
+  --radius-card: 14px;
+  --container-page: 1240px;
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-arabic), sans-serif;
+  --font-reading: var(--font-amiri), serif;
+}
+
+.dark {
+  --color-ink: #e7ece8;
+  --color-muted: #a2b0a7;
+  --color-brand: #8eb08e;
+  --color-accent: #b0ce80;
+  --color-leaf: #4a6634;
+  --color-sky: #35697a;
+  --color-sand: #7a5626;
+  --color-surface: #141917;
+  --color-paper: #0e1210;
+  --color-line: #26302b;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-base leading-[1.7] text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}

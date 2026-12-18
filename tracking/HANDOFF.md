@@ -1,6 +1,6 @@
 # Handoff
 
-_Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-15, SOW v3.0 alignment session._
+_Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, app scaffolds and staging deployment files._
 
 ## Where we are
 - Sprint 00 (W1, Foundation & SOW v3.0 alignment): **5 of 9 tasks done**.
@@ -22,12 +22,12 @@ _Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-15, SOW 
   roadmap, backlog, and S00–S10 sprint plans.
 - Upgraded `huruf_tools` to `0.2.0` with Shamela extractors and multi-volume HBIF.
 
-## Next actions (developer machine)
-1. Install prerequisites in `START-HERE.md` §2 (PHP 8.4, Docker, Node 24, pnpm, Python 3.12,
-   LibreOffice, `mdbtools` on Linux/WSL) and run `make up`.
-2. Run `/implement-task S00-T05` to scaffold `apps/api` (Laravel 13 + Filament 5 + Boost).
-3. Run `/implement-task S00-T06` to scaffold `apps/web` (Next.js 16 + Tailwind v4 Huruf tokens).
-4. Once `b01-sample` arrives (`M-02`), place it in `data/raw/b01-sample/` and run
+## Next actions
+1. Commit and push `deploy/`, `apps/api`, `apps/web`, and the workflows; get CI green (`api`, `web`,
+   `images`), then tick S00-T05 and S00-T06.
+2. Add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY`, then run the Deploy workflow
+   (`docs/02-architecture/infrastructure-and-operations.md` §5).
+3. Once `b01-sample` arrives (`M-02`), place it in `data/raw/b01-sample/` and run
    `/implement-task S00-T08`.
 
 ## Open questions (client)
@@ -35,7 +35,14 @@ _Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-15, SOW 
   `b01-sample`), `Q-17` (preferred domain & public support bank accounts).
 
 ## Gotchas
-- PHP 8.4 required (`apps/api`).
+- PHP 8.4 required (`apps/api`), with `intl`, `pdo_pgsql`, `redis`, `mbstring`, `zip`, and `gd`. Where
+  `php` is an older version, call `php8.4`.
+- `/admin` and `/horizon` are closed outside `local` until S01-T05.
+- The `api` container must not use `init: true`: its image's supervisor has to be process 1. Laravel
+  containers stop with `SIGTERM` (the image's `SIGQUIT` is ignored), and `scheduler` needs its own
+  health check (the image's probes a web server).
+- Slow networks: `docker pull` and pnpm restart big downloads from zero. Retry, or fetch with resumable
+  downloads.
 - MinIO is retired; `compose.yaml` uses RustFS locally (`D-008`).
 - Never commit anything under `data/` or commercial pricing/receipts (`D-014`).
 - `.bok` extraction requires `mdbtools` (`mdb-tables`, `mdb-export`) in PATH (installed in CI).

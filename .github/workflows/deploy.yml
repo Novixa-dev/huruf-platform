@@ -1,0 +1,154 @@
+# Deploys Huruf (staging) to huruf-platform.novixa.dev on the shared Novixa VPS.
+#
+# Build both images on the runner → stream them to the server over SSH (no registry) →
+# deploy/scripts/remote-deploy.sh: checks, backup, migrations, start, health check, rollback.
+# What keeps the other sites safe: deploy/docker-compose.yml and the script's header.
+#
+# Runs by itself when CI passes on a push to main. Also by hand (Actions → Deploy → Run workflow),
+# from main, to redeploy or to go back to an earlier image.
+# Needs apps/api/Dockerfile and apps/web/Dockerfile; what they must provide is in
+# docs/02-architecture/infrastructure-and-operations.md §5.
+# Repository secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (same as the other Novixa sites).
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Go back to an image already on the server (e.g. sha-1a2b3c4); skips the build"
+        required: false
+
+concurrency:
+  group: deploy-huruf-platform
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  SITE_URL: https://huruf-platform.novixa.dev
+  APP_DIR: /opt/huruf-platform
+  # The server's ED25519 host key (same VPS as the other Novixa sites).
+  HOST_KEY_FINGERPRINT: SHA256:d+JQJVamnSYO2Wv/XHo9I3hGEp/id9TRXM27+QI6pTU
+  # The commit CI tested (workflow_run), or the one run by hand.
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  deploy:
+    name: Deploy to huruf-platform.novixa.dev
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment:
+      name: staging
+      url: https://huruf-platform.novixa.dev
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - name: Resolve the version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            [[ "$INPUT_TAG" =~ ^sha-[0-9a-f]{7,40}$ ]] || { echo "::error::tag must look like sha-1a2b3c4"; exit 1; }
+            { echo "TAG=$INPUT_TAG"; echo "BUILD=false"; } >> "$GITHUB_ENV"
+            exit 0
+          fi
+          # After workflow_run, CI has just passed on this commit; by hand, check it did.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            ci=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
+            [ "$ci" = "success" ] || { echo "::error::CI has not passed on this commit (status: ${ci:-not finished})"; exit 1; }
+          fi
+          { echo "TAG=sha-${SHA::7}"; echo "BUILD=true"; } >> "$GITHUB_ENV"
+
+      - name: Configure SSH (pinned host key)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY; do
+            [ -n "${!name}" ] || { echo "::error::Missing repository secret: $name"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key)
+          ssh-keyscan -t ed25519 "$DEPLOY_HOST" 2>/dev/null > ~/.ssh/known_hosts
+          scanned=$(ssh-keygen -lf ~/.ssh/known_hosts | awk '{print $2}')
+          [ "$scanned" = "$HOST_KEY_FINGERPRINT" ] || { echo "::error::Host key mismatch: got '${scanned}'"; exit 1; }
+          cat > ~/.ssh/config <<CONFIG
+          Host vps
+            HostName ${DEPLOY_HOST}
+            User ${DEPLOY_USER}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ServerAliveInterval 30
+          CONFIG
+          ssh vps true || { echo "::error::SSH login failed: is the deploy public key in authorized_keys?"; exit 1; }
+
+      - uses: docker/setup-buildx-action@v3
+        if: env.BUILD == 'true'
+
+      - name: Build api image
+        if: env.BUILD == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          load: true
+          tags: huruf-platform-api:${{ env.TAG }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build web image
+        if: env.BUILD == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/web
+          load: true
+          tags: huruf-platform-web:${{ env.TAG }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ env.SITE_URL }}
+            NEXT_PUBLIC_API_URL=${{ env.SITE_URL }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Ship images
+        if: env.BUILD == 'true'
+        run: |
+          set -o pipefail
+          docker save "huruf-platform-api:$TAG" "huruf-platform-web:$TAG" | gzip -1 | ssh vps "gunzip | docker load"
+
+      - name: Release on the server
+        run: |
+          # shellcheck disable=SC2029 # expanded here on purpose
+          ssh vps "mkdir -p '$APP_DIR/incoming'"
+          scp -q deploy/docker-compose.yml deploy/.env.example deploy/nginx/huruf-platform.mailcow.conf \
+            deploy/scripts/remote-deploy.sh "vps:$APP_DIR/incoming/"
+          # shellcheck disable=SC2029
+          ssh vps "bash '$APP_DIR/incoming/remote-deploy.sh' '$TAG'"
+
+      - name: Public check (through Cloudflare)
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/" || true)
+            [ "$code" = "200" ] && { echo "Live: $SITE_URL"; exit 0; }
+            echo "Attempt $i: $code, retrying"; sleep 10
+          done
+          echo "::error::$SITE_URL is not answering 200 although the server-side check passed; check Cloudflare DNS"; exit 1
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

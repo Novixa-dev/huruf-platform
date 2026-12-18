@@ -4,7 +4,8 @@
 Current sprint: S00 (Foundation, SOW v3.0 alignment & discovery), week 1 of 20.
 Health: engineering green; SOW v3.0 (`NVX-HRF-2026-SOW-03`), `huruf_tools` 0.2.0 (Shamela + multi-volume HBIF), and official Huruf green palette integrated; waiting on client M-01 (countersigned agreement & 1st payment) and M-02 (`b01-sample`).
 Done: S00-T01, S00-T02, S00-T03, S00-T04, S00-T07 (5 of 9 tasks).
-Next: S00-T05 scaffold `apps/api`, then S00-T06 scaffold `apps/web` (on the developer machine).
+In progress: S00-T05 and S00-T06 (both apps scaffolded and passing locally; waiting for a green CI run).
+Next: first staging deploy to `huruf-platform.novixa.dev` (`D-027`), then S00-T09.
 Blocked: S00-T08 (sample audit of `b01-sample`) waits for M-02.
 <!-- status:end -->
 
