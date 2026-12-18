@@ -7,8 +7,8 @@
 #   over huruf-platform-edge, a network shared with nothing else;
 # - its own PostgreSQL, Redis and Meilisearch, on a network with no way in or out;
 # - every container, volume, network and image is named huruf-platform*;
-# - hard memory, CPU and process limits (about 4.8 GB at most), and if the server itself runs
-#   out of memory, the kernel stops Huruf before mail or the other sites.
+# - hard memory, CPU and process limits (about 2.7 GB at most, about 1 GB when idle), and if the
+#   server itself runs out of memory, the kernel stops Huruf before mail or the other sites.
 #
 # Secrets live only in /opt/huruf-platform/.env, created on the first deploy from .env.example.
 # Never regenerate it: the database volume depends on its password.
@@ -73,7 +73,7 @@ services:
       API_INTERNAL_URL: http://api:8080
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?set REVALIDATE_SECRET in .env}
     networks: [edge, app]
-    mem_limit: 768m
+    mem_limit: 384m
     cpus: 1
     depends_on:
       api: { condition: service_healthy }
@@ -91,9 +91,9 @@ services:
     container_name: huruf-platform-api
     environment:
       <<: *laravel-env
-      PHP_FPM_PM_MAX_CHILDREN: "8" # what fits in mem_limit
+      PHP_FPM_PM_MAX_CHILDREN: "4" # what fits in mem_limit
     networks: [edge, app, data]
-    mem_limit: 768m
+    mem_limit: 512m
     cpus: 1
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/api/v1/health') === false ? 1 : 0);"]
@@ -110,7 +110,7 @@ services:
     init: true
     stop_grace_period: 90s # let the running job finish
     networks: [app, data]
-    mem_limit: 1g
+    mem_limit: 384m
     cpus: 1
     healthcheck:
       test: ["CMD", "php", "artisan", "horizon:status"]
@@ -125,7 +125,7 @@ services:
     command: ["php", "artisan", "schedule:work"]
     init: true
     networks: [app, data]
-    mem_limit: 256m
+    mem_limit: 192m
     cpus: 0.25
     healthcheck:
       # Replaces the image's own check, which probes a web server this container does not run.
@@ -154,7 +154,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     volumes: [pgdata:/var/lib/postgresql]
     networks: [data]
-    mem_limit: 768m
+    mem_limit: 512m
     cpus: 1
     shm_size: 128m
     stop_grace_period: 60s
@@ -171,10 +171,10 @@ services:
     <<: *service
     image: redis:8.8.4-alpine
     container_name: huruf-platform-redis
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "160mb", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     volumes: [redisdata:/data]
     networks: [data]
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: 0.5
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -190,11 +190,11 @@ services:
       MEILI_ENV: production
       MEILI_MASTER_KEY: ${MEILISEARCH_KEY:?set MEILISEARCH_KEY in .env (16+ bytes)}
       MEILI_NO_ANALYTICS: "true"
-      MEILI_MAX_INDEXING_MEMORY: 512Mb
+      MEILI_MAX_INDEXING_MEMORY: 256Mb
       MEILI_MAX_INDEXING_THREADS: "1"
     volumes: [meilidata:/meili_data]
     networks: [data]
-    mem_limit: 1g
+    mem_limit: 640m
     cpus: 1
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:7700/health"]

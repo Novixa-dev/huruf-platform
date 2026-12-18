@@ -18,7 +18,7 @@ MAILCOW_DIR="${MAILCOW_DIR:-/opt/mailcow-dockerized}"
 CONF_DIR="$MAILCOW_DIR/data/conf/nginx"
 SITE_CONF="$CONF_DIR/$NAME.conf"
 IN="$APP_DIR/incoming"
-MIN_FREE_MB="${MIN_FREE_MB:-5000}"     # first deploy: the stack's limits add up to about 4.8 GB
+MIN_FREE_MB="${MIN_FREE_MB:-2500}"     # first deploy: about 1 GB idle, limits up to 2.7 GB
 MIN_DISK_MB="${MIN_DISK_MB:-10000}"   # left free once this release is in place
 
 die() { echo "✗ $*" >&2; exit 1; }
