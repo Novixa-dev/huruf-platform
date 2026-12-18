@@ -19,11 +19,11 @@ CONF_DIR="$MAILCOW_DIR/data/conf/nginx"
 SITE_CONF="$CONF_DIR/$NAME.conf"
 IN="$APP_DIR/incoming"
 MIN_FREE_MB="${MIN_FREE_MB:-5000}"     # first deploy: the stack's limits add up to about 4.8 GB
-MIN_DISK_MB="${MIN_DISK_MB:-15000}"
+MIN_DISK_MB="${MIN_DISK_MB:-10000}"   # left free once this release is in place
 
 die() { echo "✗ $*" >&2; exit 1; }
 
-echo "▶ 1/7 Checks (nothing is changed yet)"
+echo "▶ 1/7 Checks (only Huruf's own unused images may be removed)"
 [[ "$TAG" =~ ^sha-[0-9a-f]{7,40}$ ]] || die "tag must look like sha-1a2b3c4"
 for image in web api; do
   docker image inspect "$NAME-$image:$TAG" >/dev/null 2>&1 || die "image $NAME-$image:$TAG is not on the server"
@@ -34,6 +34,18 @@ NGX="$(docker ps -q --filter label=com.docker.compose.service=nginx-mailcow | he
 docker exec "$NGX" nginx -t >/dev/null 2>&1 || die "mailcow's nginx config is already invalid; not deploying on top of it"
 others="$(grep -lF "$DOMAIN" "$CONF_DIR"/*.conf 2>/dev/null | grep -vxF "$SITE_CONF" || true)"
 [ -z "$others" ] || die "$DOMAIN is already declared in: $others"
+# Huruf keeps only the release that runs and the one being deployed: older images of its own
+# (e.g. shipped by a run that stopped here) would otherwise count against the disk floor.
+RUNNING_TAG="$(sed -n 's/^APP_TAG=//p' "$APP_DIR/.env" 2>/dev/null | tail -n 1 || true)"
+prune_own_images() {  # keep: the tags given as arguments
+  local image tag
+  for image in web api; do
+    docker image ls "$NAME-$image" --format '{{.Tag}}' | while read -r tag; do
+      [[ " $* " == *" $tag "* ]] || docker rmi "$NAME-$image:$tag" >/dev/null 2>&1 || true
+    done
+  done
+}
+prune_own_images "$TAG" "$RUNNING_TAG"
 disk_mb="$(df -Pm "$APP_DIR" | awk 'NR==2 {print $4}')"
 [ "$disk_mb" -ge "$MIN_DISK_MB" ] || die "only $disk_mb MB of disk free, $MIN_DISK_MB needed"
 if ! docker inspect "$NAME-api" >/dev/null 2>&1; then
@@ -163,9 +175,7 @@ sleep 2
 for path in / /api/v1/health /admin/login; do
   curl -fsS -k -o /dev/null --max-time 60 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN$path" || die "https://$DOMAIN$path does not answer through nginx"
 done
-# Keep the three newest versions of Huruf's own images.
-for image in web api; do
-  docker image ls "$NAME-$image" --format '{{.Tag}}' | grep -vx "$TAG" | tail -n +3 | xargs -r -I{} docker rmi "$NAME-$image:{}" || true
-done
+# Keep this release and the previous one (to go back with the workflow's `tag`).
+prune_own_images "$TAG" "$PREV_TAG"
 rm -rf "$IN"
 echo "✓ $TAG is live on https://$DOMAIN"

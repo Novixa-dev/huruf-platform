@@ -37,6 +37,8 @@ env:
   HOST_KEY_FINGERPRINT: SHA256:d+JQJVamnSYO2Wv/XHo9I3hGEp/id9TRXM27+QI6pTU
   # The commit CI tested (workflow_run), or the one run by hand.
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  # Same floor as deploy/scripts/remote-deploy.sh: disk left free for the other sites and growth.
+  MIN_DISK_MB: 10000
 
 jobs:
   deploy:
@@ -99,6 +101,13 @@ jobs:
           CONFIG
           ssh vps true || { echo "::error::SSH login failed: is the deploy public key in authorized_keys?"; exit 1; }
 
+      # Before building or shipping anything: images take about 1.5 GB of the server's disk.
+      - name: Check the server has room
+        run: |
+          free_mb=$(ssh vps "df -Pm /opt | awk 'NR==2 {print \$4}'")
+          echo "Disk free on the server: ${free_mb} MB (needed: ${MIN_DISK_MB} MB)"
+          [ "$free_mb" -ge "$MIN_DISK_MB" ] || { echo "::error::Only ${free_mb} MB free on the server, ${MIN_DISK_MB} MB needed. Free space first; nothing was changed."; exit 1; }
+
       - uses: docker/setup-buildx-action@v3
         if: env.BUILD == 'true'
 
@@ -138,7 +147,7 @@ jobs:
           scp -q deploy/docker-compose.yml deploy/.env.example deploy/nginx/huruf-platform.mailcow.conf \
             deploy/scripts/remote-deploy.sh "vps:$APP_DIR/incoming/"
           # shellcheck disable=SC2029
-          ssh vps "bash '$APP_DIR/incoming/remote-deploy.sh' '$TAG'"
+          ssh vps "MIN_DISK_MB='$MIN_DISK_MB' bash '$APP_DIR/incoming/remote-deploy.sh' '$TAG'"
 
       - name: Public check (through Cloudflare)
         run: |
