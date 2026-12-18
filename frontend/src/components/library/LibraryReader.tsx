@@ -72,7 +72,7 @@ export function LibraryReader({ open }: { open: OpenPreview }) {
                 <h3><List size={17} aria-hidden="true" /> فهرس المحتوى</h3>
                 {chapters.map((item, index) => <button key={item.title} type="button" aria-current={item === chapter ? "true" : undefined} onClick={() => setPage(item.page)}>{item.title}{index === 0 ? <BookOpen size={16} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}</button>)}
               </aside>
-              <div className="reader-viewport" tabIndex={0} aria-label="صفحة المخطوط التوضيحية">
+              <div className="reader-viewport" role="region" tabIndex={0} aria-label="صفحة المخطوط التوضيحية">
                 <div className="reader-sheet" style={{ width: `${zoom}%` }}>
                   {chapterIndex === 0 ? <div className="reader-folio"><MediaPanel media="reader" />{highlight && <span className="reader-highlight" aria-hidden="true" />}</div> : <article><h3>{chapter.title}</h3>{highlight ? <mark>{chapterTexts[chapterIndex]}</mark> : <p>{chapterTexts[chapterIndex]}</p>}<small>عرض توضيحي · صفحة {page}</small></article>}
                 </div>

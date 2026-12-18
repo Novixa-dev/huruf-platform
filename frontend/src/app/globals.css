@@ -259,7 +259,7 @@ button, select { cursor: pointer; }
 .stat { display: flex; align-items: center; justify-content: center; gap: clamp(7px, 1.35vw, 24px); text-align: center; position: relative; }
 .stat + .stat::before { content: ""; position: absolute; inset-inline-start: 0; height: 62%; width: 1px; background: #b6c2ad; }
 .stat:last-child { flex-direction: row-reverse; }
-.stat > div { min-width: 0; overflow-wrap: anywhere; }
+.stat > dl { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .stat > svg { flex: none; color: #cd851c; }
 .stat dt { color: var(--deep-green); font-size: 24px; font-weight: 800; line-height: 1.05; }
 .stat dd { margin-top: 3px; font-size: 14px; font-weight: 700; line-height: 1.1; }
