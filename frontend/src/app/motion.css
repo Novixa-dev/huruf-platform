@@ -1,0 +1,81 @@
+@keyframes content-enter {
+  from { opacity: .55; translate: 0 14px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes dialog-enter {
+  from { opacity: .4; translate: 0 6px; scale: .985; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --motion-ease: cubic-bezier(.22, .68, .26, 1);
+    --motion-hover-duration: 280ms;
+  }
+
+  .hero-content > * {
+    animation: content-enter 920ms var(--motion-ease) backwards;
+    animation-delay: var(--hero-enter-delay, 0ms);
+  }
+
+  .hero-content > :is(h1, .hero-ornament) { --hero-enter-delay: 100ms; }
+  .hero-content > :is(.hero-poem, .hero-description) { --hero-enter-delay: 200ms; }
+  .hero-content > :is(.search-form, .filters) { --hero-enter-delay: 300ms; }
+  .hero-content > .stats-section { --hero-enter-delay: 400ms; }
+
+  .library-body > .section-entered > :not(.library-wave) {
+    animation: content-enter 760ms var(--motion-ease) backwards;
+  }
+
+  .library-body > .section-entered > :nth-child(2):not(.library-wave) {
+    animation-delay: 105ms;
+  }
+
+  .landing-dialog[open] {
+    animation: dialog-enter 320ms var(--motion-ease);
+  }
+
+  :is(.primary-nav a, .research-login, .filters button, .picks-tabs button, .search-result, .timeline-nodes button > span, .yemen-map button) {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: var(--motion-hover-duration);
+    transition-timing-function: var(--motion-ease);
+  }
+
+  :is(.advanced-button, .research-login, .library-action, .filters button, .picks-tabs button) {
+    transition-property: background-color, border-color, color, box-shadow, filter, translate, transform;
+    transition-duration: var(--motion-hover-duration);
+    transition-timing-function: var(--motion-ease);
+  }
+
+  :is(.advanced-button, .research-login, .library-action, .filters button, .picks-tabs button):active {
+    translate: 0 1px;
+    transition-duration: 90ms;
+  }
+
+  :is(.news-card, .author-card, .pick-card, .latest-card) {
+    transition: translate 320ms var(--motion-ease), box-shadow 320ms var(--motion-ease);
+  }
+
+  :is(.knowledge-card, .reading-list-card) {
+    transition-duration: 320ms;
+    transition-timing-function: var(--motion-ease);
+  }
+
+  .library-action > svg:last-child {
+    transition: translate var(--motion-hover-duration) var(--motion-ease);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.news-card, .pick-card, .latest-card):hover {
+    translate: 0 -3px;
+    box-shadow: 0 10px 22px #1e462022;
+  }
+
+  .library-action:hover > svg:last-child { translate: -3px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-card:hover { transform: none; }
+}

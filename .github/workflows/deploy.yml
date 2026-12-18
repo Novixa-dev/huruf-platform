@@ -6,8 +6,8 @@
 #
 # Runs by itself when CI passes on a push to main. Also by hand (Actions → Deploy → Run workflow),
 # from main, to redeploy or to go back to an earlier image.
-# Needs apps/api/Dockerfile and apps/web/Dockerfile; what they must provide is in
-# docs/02-architecture/infrastructure-and-operations.md §5.
+# Needs apps/api/Dockerfile and frontend/Dockerfile (the public library interface); what they must
+# provide is in docs/02-architecture/infrastructure-and-operations.md §5.
 # Repository secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (same as the other Novixa sites).
 name: Deploy
 
@@ -121,18 +121,16 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=api,mode=max
 
+      # The public site is the library interface in frontend/ (demo data, no API calls yet).
       - name: Build web image
         if: env.BUILD == 'true'
         uses: docker/build-push-action@v6
         with:
-          context: apps/web
+          context: frontend
           load: true
           tags: huruf-platform-web:${{ env.TAG }}
-          build-args: |
-            NEXT_PUBLIC_SITE_URL=${{ env.SITE_URL }}
-            NEXT_PUBLIC_API_URL=${{ env.SITE_URL }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,scope=web,mode=max
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
 
       - name: Ship images
         if: env.BUILD == 'true'

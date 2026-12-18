@@ -5,6 +5,8 @@ Releases are git tags (`v0.x` during the build, `v1.0.0` at the Phase 1 launch).
 
 ## [Unreleased]
 ### Added
+- `frontend/`: the Huruf library interface (home, browse, discovery map, search, reader, updates) on
+  demo data. Staging now serves it at `/` in place of the `apps/web` starter page.
 - Staging deployment files for `huruf-platform.novixa.dev`: isolated Compose stack, mailcow nginx site
   block, server release script, and manual `deploy.yml` workflow (`D-027`). Not deployed yet.
 - `apps/api`: Laravel 13 + Filament 5 scaffold with `/api/v1/health`, Arabic `problem+json` errors, an
