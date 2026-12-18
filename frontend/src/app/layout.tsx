@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Amiri, Cairo, Tajawal } from "next/font/google";
 import "./globals.css";
 import "./library.css";
@@ -25,10 +25,25 @@ const cairo = Cairo({
   variable: "--font-cairo",
 });
 
+const title = "حروف | المكتبة الرقمية اليمنية";
+const description = "البنك المعرفي للتراث والوثائق اليمنية.";
+
 export const metadata: Metadata = {
-  title: "حروف | المكتبة الرقمية اليمنية",
-  description: "البنك المعرفي للتراث والوثائق اليمنية.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://huruf-platform.novixa.dev"),
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    locale: "ar_YE",
+    siteName: "حروف",
+    title,
+    description,
+    images: [{ url: "/images/huruf-hero.webp", alt: title }],
+  },
+  twitter: { card: "summary_large_image", title, description, images: ["/images/huruf-hero.webp"] },
 };
+
+export const viewport: Viewport = { themeColor: "#1E4620" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -24,17 +24,17 @@ export function StatsRibbon() {
           <path d={outline} fill="#fffdf9" fillOpacity=".96" stroke="#fffdf9" strokeWidth="7" vectorEffect="non-scaling-stroke" />
           <path d={outline} fill="none" stroke="url(#ribbon-gold)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
-        <dl className="stats-grid">
+        <div className="stats-grid">
           {stats.map(({ value, label, note, icon: Icon }) => (
             <div className="stat" key={value}>
               <Icon size={36} strokeWidth={1.45} aria-hidden="true" />
-              <div>
+              <dl>
                 <dt><bdi>{value}</bdi></dt>
                 <dd>{label}{note && <small>{note}</small>}</dd>
-              </div>
+              </dl>
             </div>
           ))}
-        </dl>
+        </div>
       </div>
     </section>
   );
