@@ -37,8 +37,8 @@ env:
   HOST_KEY_FINGERPRINT: SHA256:d+JQJVamnSYO2Wv/XHo9I3hGEp/id9TRXM27+QI6pTU
   # The commit CI tested (workflow_run), or the one run by hand.
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-  # Same floor as deploy/scripts/remote-deploy.sh: room for the images, the datastores and growth.
-  MIN_DISK_MB: 15000
+  # Same floor as deploy/scripts/remote-deploy.sh: disk left free for the other sites and growth.
+  MIN_DISK_MB: 10000
 
 jobs:
   deploy:
