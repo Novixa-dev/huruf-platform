@@ -1,6 +1,6 @@
 # Handoff
 
-_Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, first staging release live._
+_Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, library interface live on staging._
 
 ## Where we are
 - Sprint 00 (W1, Foundation & SOW v3.0 alignment): **5 of 9 tasks done**.
@@ -23,8 +23,10 @@ _Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, firs
 - Upgraded `huruf_tools` to `0.2.0` with Shamela extractors and multi-volume HBIF.
 
 ## Next actions
-1. Staging is live at `https://huruf-platform.novixa.dev` (`sha-2bb0933`). Fill in storage (R2) and
-   mail in `/opt/huruf-platform/.env` on the server, then rerun the Deploy workflow.
+1. Staging is live at `https://huruf-platform.novixa.dev` (`sha-5863434`) and serves the library
+   interface from `frontend/` (demo data; axe 0 violations at 320–1440 px). Next: connect it to the
+   API (sections, search, reader) instead of `libraryData.ts`, and decide whether `apps/web` is kept
+   or merged into `frontend/`. Fill in storage (R2) and mail in `/opt/huruf-platform/.env`.
 2. Close S00-T06: run `pnpm dev` in `apps/web` and check that the Next DevTools MCP connects.
 3. Once `b01-sample` arrives (`M-02`), place it in `data/raw/b01-sample/` and run
    `/implement-task S00-T08`.
