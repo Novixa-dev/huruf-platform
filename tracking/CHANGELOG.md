@@ -6,7 +6,9 @@ Releases are git tags (`v0.x` during the build, `v1.0.0` at the Phase 1 launch).
 ## [Unreleased]
 ### Added
 - Staging deployment files for `huruf-platform.novixa.dev`: isolated Compose stack, mailcow nginx site
-  block, server release script, and manual `deploy.yml` workflow (`D-027`). Not deployed yet.
+  block, server release script, and `deploy.yml` workflow that runs after CI passes on `main`
+  (`D-027`). Live since 2026-12-18. Staging runs lean on the shared server: 2.5 GB memory and 10 GB
+  disk floors, one Horizon worker, container limits up to 2.7 GB.
 - `apps/api`: Laravel 13 + Filament 5 scaffold with `/api/v1/health`, Arabic `problem+json` errors, an
   Arabic RTL admin login, Horizon, and a Dockerfile (S00-T05).
 - `apps/web`: Next.js 16 scaffold with the Huruf design tokens, Arabic RTL home and 404 pages, and a
