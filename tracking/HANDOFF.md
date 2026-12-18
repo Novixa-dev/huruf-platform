@@ -1,6 +1,6 @@
 # Handoff
 
-_Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, app scaffolds and staging deployment files._
+_Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, first staging release live._
 
 ## Where we are
 - Sprint 00 (W1, Foundation & SOW v3.0 alignment): **5 of 9 tasks done**.
@@ -23,10 +23,9 @@ _Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, app 
 - Upgraded `huruf_tools` to `0.2.0` with Shamela extractors and multi-volume HBIF.
 
 ## Next actions
-1. Commit and push `deploy/`, `apps/api`, `apps/web`, and the workflows; get CI green (`api`, `web`,
-   `images`), then tick S00-T05 and S00-T06.
-2. Add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY`, then run the Deploy workflow
-   (`docs/02-architecture/infrastructure-and-operations.md` §5).
+1. Staging is live at `https://huruf-platform.novixa.dev` (`sha-2bb0933`). Fill in storage (R2) and
+   mail in `/opt/huruf-platform/.env` on the server, then rerun the Deploy workflow.
+2. Close S00-T06: run `pnpm dev` in `apps/web` and check that the Next DevTools MCP connects.
 3. Once `b01-sample` arrives (`M-02`), place it in `data/raw/b01-sample/` and run
    `/implement-task S00-T08`.
 
@@ -35,6 +34,11 @@ _Rewritten at every `/end-session` (60 lines max). Last update: 2026-12-18, app 
   `b01-sample`), `Q-17` (preferred domain & public support bank accounts).
 
 ## Gotchas
+- The shared VPS is short on memory (7.7 GB, swap full) and disk. Staging runs lean (2.5 GB memory
+  and 10 GB disk floors); raise the limits with the server's RAM before importing the library.
+  `/opt/hadramout-center/backups` (49 GB) may grow nightly: the owner should check its retention.
+- Unused Huruf images on the server can disappear (something outside Huruf removed `sha-65293b6`).
+  Rerun the workflow without `tag` to rebuild instead of relying on a saved tag.
 - PHP 8.4 required (`apps/api`), with `intl`, `pdo_pgsql`, `redis`, `mbstring`, `zip`, and `gd`. Where
   `php` is an older version, call `php8.4`.
 - `/admin` and `/horizon` are closed outside `local` until S01-T05.
