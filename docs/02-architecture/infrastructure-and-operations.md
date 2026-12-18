@@ -77,8 +77,10 @@ other Novixa sites (`D-027`). The topology in §1 stays the plan for the client'
 - **First deploy.**
   1. Add the repository secrets `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY`.
   2. Merge to `main`: the workflow runs once CI passes (or run it by hand). It stops before changing
-     anything if the server has less than 5 GB of memory or 10 GB of disk free (Huruf's own unused
-     images are removed before measuring).
+     anything if the server has less than 2.5 GB of memory or 10 GB of disk free (Huruf's own unused
+     images are removed before measuring). Staging runs lean on the shared server: about 1 GB when
+     idle, container limits up to 2.7 GB, one Horizon worker, Meilisearch indexing capped at 256 MB.
+     Raise these with the server's RAM before importing the full library.
   3. Fill in storage and mail in `/opt/huruf-platform/.env`, then run the workflow again.
 - **Rollback.** A failed release returns to the previous version by itself. To go back later, run the
   workflow with `tag` set to the previous `sha-…`. The server keeps only the running and the previous

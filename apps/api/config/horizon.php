@@ -217,7 +217,7 @@ return [
             'supervisor-1' => ['maxProcesses' => 4, 'balanceMaxShift' => 1, 'balanceCooldown' => 3],
         ],
         'staging' => [
-            'supervisor-1' => ['maxProcesses' => 2],
+            'supervisor-1' => ['maxProcesses' => 1], // shared staging server: one worker
         ],
         'local' => [
             'supervisor-1' => ['maxProcesses' => 1],
