@@ -5,6 +5,8 @@ Releases are git tags (`v0.x` during the build, `v1.0.0` at the Phase 1 launch).
 
 ## [Unreleased]
 ### Added
+- `frontend/`: the Huruf library interface (home, browse, discovery map, search, reader, updates) on
+  demo data. Staging now serves it at `/` in place of the `apps/web` starter page.
 - Staging deployment files for `huruf-platform.novixa.dev`: isolated Compose stack, mailcow nginx site
   block, server release script, and `deploy.yml` workflow that runs after CI passes on `main`
   (`D-027`). Live since 2026-12-18. Staging runs lean on the shared server: 2.5 GB memory and 10 GB

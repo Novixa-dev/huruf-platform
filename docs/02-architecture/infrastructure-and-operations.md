@@ -70,7 +70,9 @@ other Novixa sites (`D-027`). The topology in §1 stays the plan for the client'
   - `apps/api/Dockerfile`: `serversideup/php` (nginx + PHP-FPM on `8080`, user `www-data`). The same
     image runs `horizon`, `scheduler`, and the migrations. Python, `huruf_tools`, LibreOffice, and
     `mdbtools` (§1) join it with the import task (S02); until then they would only add weight.
-  - `apps/web/Dockerfile`: Next.js standalone on port `3000`, user `node`.
+  - `frontend/Dockerfile`: the public library interface (Next.js standalone on port `3000`, user
+    `node`). It is what staging serves at `/`; it runs on demo data and does not call the API yet.
+    `apps/web/Dockerfile` (same shape) is still built by CI.
   - CI builds both on every push. Each has a `.dockerignore` that leaves out every `.env` file.
 - **Who can sign in.** Nobody yet: `/admin` and `/horizon` stay closed outside `local` until staff
   roles and 2FA ship (S01-T05).
